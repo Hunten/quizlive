@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Q&A – Host</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900;1000&display=swap" rel="stylesheet">
+<style>
+:root{--green:#46D39A;--red:#e21b3c;--purple:#46178f;--purple2:#7b2fff;--border:rgba(255,255,255,.1);--bg:#1a0538}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:#fff;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── HEADER ── */
+.hdr{display:flex;align-items:center;gap:10px;padding:10px 16px;background:rgba(0,0,0,.5);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.hdr-close{background:rgba(255,255,255,.08);border:1px solid var(--border);color:#fff;font-family:Nunito,sans-serif;font-size:13px;font-weight:800;padding:8px 14px;border-radius:10px;cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0}
+.hdr-close:hover{background:rgba(226,27,60,.2);border-color:#e21b3c;color:#e21b3c}
+.hdr-title{font-size:15px;font-weight:900;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hdr-pin{font-size:13px;font-weight:900;background:rgba(255,255,255,.08);border:1px solid var(--border);padding:7px 14px;border-radius:10px;letter-spacing:3px;flex-shrink:0;white-space:nowrap}
+.hdr-count{font-size:13px;font-weight:900;color:var(--green);background:rgba(70,211,154,.1);border:1px solid rgba(70,211,154,.2);padding:7px 14px;border-radius:10px;white-space:nowrap;flex-shrink:0}
+.hdr-screen-btn{background:linear-gradient(135deg,#7b2fff,#46178f);color:#fff;border:none;font-family:Nunito,sans-serif;font-size:13px;font-weight:900;padding:8px 14px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s;white-space:nowrap;flex-shrink:0}
+.hdr-screen-btn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+.hdr-close-session-btn{background:rgba(226,27,60,.15);border:1px solid rgba(226,27,60,.3);color:#e21b3c;font-family:Nunito,sans-serif;font-size:13px;font-weight:900;padding:8px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all .15s}
+.hdr-close-session-btn:hover{background:rgba(226,27,60,.3)}
+
+/* ── MOBILE COLUMN TABS ── */
+.mob-col-tabs{display:none;flex-shrink:0;background:rgba(0,0,0,.35);border-bottom:1px solid var(--border)}
+.mob-col-tabs button{flex:1;background:none;border:none;border-bottom:3px solid transparent;color:rgba(255,255,255,.45);font-family:Nunito,sans-serif;font-size:13px;font-weight:800;padding:11px 8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:5px}
+.mob-col-tabs button.active{color:#fff;border-bottom-color:var(--purple2)}
+.mob-col-tabs .tab-badge{background:rgba(255,255,255,.12);border-radius:10px;padding:1px 7px;font-size:11px;font-weight:900}
+.mob-col-tabs .tab-badge.orange{background:rgba(255,165,0,.2);color:orange}
+.mob-col-tabs .tab-badge.green{background:rgba(70,211,154,.2);color:var(--green)}
+.mob-col-tabs .tab-badge.red{background:rgba(226,27,60,.18);color:#e21b3c}
+
+/* ── BODY: 3 COLUMNS ── */
+.body{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;min-height:0;overflow:hidden}
+.col{display:flex;flex-direction:column;border-right:1px solid var(--border);overflow:hidden;transition:none}
+.col:last-child{border-right:none}
+.col-header{padding:12px 16px;border-bottom:1px solid var(--border);font-size:11px;font-weight:900;letter-spacing:2px;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.col-header .badge{background:rgba(255,255,255,.1);border-radius:20px;padding:2px 10px;font-size:11px;font-weight:900}
+.col-header .badge.orange{background:rgba(255,165,0,.15);color:orange}
+.col-header .badge.green{background:rgba(70,211,154,.15);color:var(--green)}
+.col-header .badge.red{background:rgba(226,27,60,.15);color:#e21b3c}
+.col-list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+.col-list::-webkit-scrollbar{width:3px}
+.col-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+.col-empty{text-align:center;padding:40px 16px;opacity:.25;font-size:13px;font-weight:700;line-height:2}
+
+/* ── QUESTION CARDS ── */
+.q-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px;animation:pop .3s ease}
+.q-card.pending{border-color:rgba(255,165,0,.2)}
+.q-card.approved{border-color:rgba(70,211,154,.2);background:rgba(70,211,154,.04)}
+.q-card.rejected{border-color:rgba(226,27,60,.15);background:rgba(226,27,60,.03);opacity:.6}
+.q-text{font-size:14px;font-weight:800;line-height:1.5;margin-bottom:8px}
+.q-meta{font-size:11px;opacity:.4;font-weight:700;margin-bottom:10px}
+.q-actions{display:flex;gap:8px}
+.btn-approve{background:rgba(70,211,154,.15);color:var(--green);border:1px solid rgba(70,211,154,.3);font-family:Nunito,sans-serif;font-size:12px;font-weight:900;padding:8px 14px;border-radius:8px;cursor:pointer;flex:1;transition:all .15s;min-height:40px}
+.btn-approve:hover{background:rgba(70,211,154,.3)}
+.btn-reject{background:rgba(226,27,60,.18);color:#e21b3c;border:1px solid rgba(226,27,60,.3);font-family:Nunito,sans-serif;font-size:12px;font-weight:900;padding:8px 14px;border-radius:8px;cursor:pointer;flex:1;transition:all .15s;min-height:40px}
+.btn-reject:hover{background:rgba(226,27,60,.35)}
+.status-tag{font-size:11px;font-weight:900;padding:3px 10px;border-radius:6px;display:inline-block;margin-top:4px}
+.status-tag.approved{background:rgba(70,211,154,.15);color:var(--green)}
+.status-tag.rejected{background:rgba(226,27,60,.1);color:#e21b3c}
+/* Reactions */
+.q-reactions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.q-react-chip{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:4px 10px;font-size:13px;font-weight:800;display:flex;align-items:center;gap:4px;color:rgba(255,255,255,.85)}
+.q-react-chip .rc{font-size:11px;opacity:.7}
+
+/* ── SETUP SCREEN (before session created) ── */
+.setup-overlay{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+.setup-card{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:24px;padding:36px 28px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:20px}
+.setup-title{font-size:26px;font-weight:1000;text-align:center}
+.setup-label{font-size:13px;font-weight:800;opacity:.5;margin-bottom:6px}
+.setup-input{background:rgba(255,255,255,.08);border:2px solid var(--border);border-radius:12px;padding:14px 18px;font-size:16px;font-weight:700;color:#fff;outline:none;font-family:Nunito,sans-serif;width:100%}
+.setup-input:focus{border-color:var(--purple2)}
+.setup-btn{background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff;border:none;font-family:Nunito,sans-serif;font-size:17px;font-weight:900;padding:18px;border-radius:14px;cursor:pointer;transition:all .2s}
+.setup-btn:hover{filter:brightness(1.1);transform:translateY(-2px)}
+.setup-btn:disabled{opacity:.5;cursor:default;transform:none}
+.setup-back{background:none;border:none;color:rgba(255,255,255,.4);font-family:Nunito,sans-serif;font-size:13px;font-weight:700;cursor:pointer;text-align:center;padding:4px}
+.setup-back:hover{color:#fff}
+
+@keyframes pop{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 640px) {
+  .hdr{padding:8px 12px;gap:8px}
+  .hdr-title{font-size:14px;order:1;flex:1 1 0;min-width:100px}
+  .hdr-close{order:0;font-size:12px;padding:7px 10px}
+  .hdr-pin{order:2;font-size:12px;padding:6px 10px;letter-spacing:2px}
+  .hdr-count{order:3;font-size:12px;padding:6px 10px}
+  .hdr-screen-btn{order:5;flex:1;justify-content:center;font-size:12px;padding:8px 10px}
+  .hdr-close-session-btn{order:4;flex:1;justify-content:center;font-size:12px;padding:8px 10px}
+
+  /* Show mobile tabs */
+  .mob-col-tabs{display:flex}
+
+  /* Show only active column on mobile */
+  .body{grid-template-columns:1fr !important}
+  .col{display:none}
+  .col.mob-active{display:flex}
+  .col:not(.mob-active){display:none}
+
+  /* Bigger tap targets */
+  .btn-approve,.btn-reject{min-height:44px;font-size:13px}
+  .q-text{font-size:15px}
+}
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div class="setup-overlay" id="setup-overlay">
+  <div class="setup-card">
+    <div class="setup-title">💬 Sesiune Q&amp;A</div>
+    <div>
+      <div class="setup-label">Titlu sesiune (opțional)</div>
+      <input class="setup-input" id="qa-title-input" type="text" maxlength="60"
+             placeholder="ex: Întrebări pentru speakeri"
+             onkeydown="if(event.key==='Enter')createSession()">
+    </div>
+    <button class="setup-btn" id="create-btn" onclick="createSession()">
+      ▶ Creează sesiunea
+    </button>
+    <button class="setup-back" onclick="window.location.href='/host'">← Înapoi la dashboard</button>
+  </div>
+</div>
+
+<!-- HEADER (hidden until session created) -->
+<div class="hdr" id="main-hdr" style="display:none">
+  <button class="hdr-close" onclick="window.location.href='/host'">← Dashboard</button>
+  <div class="hdr-title" id="hdr-title">Q&amp;A Session</div>
+  <div class="hdr-pin" id="hdr-pin">------</div>
+  <div class="hdr-count">👥 <span id="hdr-count">0</span></div>
+  <button class="hdr-screen-btn" onclick="openScreen()">🖥️ Ecran mare</button>
+  <button class="hdr-close-session-btn" onclick="closeSession()">✕ Închide</button>
+</div>
+
+<!-- MOBILE COLUMN TABS (hidden until session created) -->
+<div class="mob-col-tabs" id="mob-col-tabs" style="display:none">
+  <button class="active" id="mob-tab-pending" onclick="setMobCol('pending')">
+    💬 Așteptare <span class="tab-badge orange" id="mob-badge-pending">0</span>
+  </button>
+  <button id="mob-tab-approved" onclick="setMobCol('approved')">
+    ✅ Aprobate <span class="tab-badge green" id="mob-badge-approved">0</span>
+  </button>
+  <button id="mob-tab-rejected" onclick="setMobCol('rejected')">
+    🗑️ Respinse <span class="tab-badge red" id="mob-badge-rejected">0</span>
+  </button>
+</div>
+
+<!-- MAIN 3-COLUMN LAYOUT (hidden until session created) -->
+<div class="body" id="main-body" style="display:none">
+
+  <!-- COL 1: IN ASTEPTARE -->
+  <div class="col mob-active" id="col-pending">
+    <div class="col-header">
+      💬 În așteptare
+      <span class="badge orange" id="badge-pending">0</span>
+    </div>
+    <div class="col-list" id="list-pending">
+      <div class="col-empty" id="empty-pending">Nicio întrebare încă.<br>Participanții pot trimite<br>din telefon.</div>
+    </div>
+  </div>
+
+  <!-- COL 2: APROBATE -->
+  <div class="col" id="col-approved">
+    <div class="col-header">
+      ✅ Aprobate
+      <span class="badge green" id="badge-approved">0</span>
+    </div>
+    <div class="col-list" id="list-approved">
+      <div class="col-empty" id="empty-approved">Nicio întrebare aprobată.</div>
+    </div>
+  </div>
+
+  <!-- COL 3: RESPINSE -->
+  <div class="col" id="col-rejected">
+    <div class="col-header">
+      🗑️ Respinse
+      <span class="badge red" id="badge-rejected">0</span>
+    </div>
+    <div class="col-list" id="list-rejected">
+      <div class="col-empty" id="empty-rejected">Nicio întrebare respinsă.</div>
+    </div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+var socket = io();
+var myPin   = null;
+var counts  = { pending: 0, approved: 0, rejected: 0 };
+var questions = {};
+var mobActiveCol = 'pending';
+
+// ── Mobile column switcher ─────────────────────────────────────────
+function setMobCol(col) {
+  mobActiveCol = col;
+  ['pending','approved','rejected'].forEach(function(c) {
+    var el = document.getElementById('col-' + c);
+    var tab = document.getElementById('mob-tab-' + c);
+    if (el) el.classList.toggle('mob-active', c === col);
+    if (tab) tab.classList.toggle('active', c === col);
+  });
+}
+
+// ── Auto-rejoin on page load if session was active ────────────────
+socket.on('connect', function() {
+  if (myPin) {
+    socket.emit('qaroom:rejoin', { pin: myPin }, function(res) {
+      if (!res || !res.success) {
+        myPin = null;
+        localStorage.removeItem('qa_active_pin');
+        location.reload();
+      }
+    });
+    return;
+  }
+  var forceNew = new URLSearchParams(window.location.search).get('new') === '1';
+  if (forceNew) {
+    localStorage.removeItem('qa_active_pin');
+  }
+  var savedPin = !forceNew && localStorage.getItem('qa_active_pin');
+  if (savedPin) {
+    socket.emit('qaroom:rejoin', { pin: savedPin }, function(res) {
+      if (res && res.success) {
+        myPin = res.pin;
+        restoreSession(res);
+      } else {
+        localStorage.removeItem('qa_active_pin');
+      }
+    });
+  }
+});
+
+function clearColumns() {
+  ['pending','approved','rejected'].forEach(function(type) {
+    var list = document.getElementById('list-' + type);
+    if (!list) return;
+    list.querySelectorAll('.q-card').forEach(function(c){ c.remove(); });
+    counts[type] = 0;
+    updateBadge(type);
+    var empty = document.getElementById('empty-' + type);
+    if (empty) empty.style.display = 'block';
+  });
+  questions = {};
+}
+
+function restoreSession(res) {
+  document.getElementById('hdr-pin').textContent   = res.pin;
+  document.getElementById('hdr-title').textContent = res.title || 'Q&A Session';
+  document.getElementById('hdr-count').textContent = res.playerCount || 0;
+  document.getElementById('setup-overlay').style.display = 'none';
+  document.getElementById('main-hdr').style.display  = 'flex';
+  document.getElementById('main-body').style.display = 'grid';
+  document.getElementById('mob-col-tabs').style.display = 'flex';
+  clearColumns();
+  (res.questions || []).forEach(function(q) {
+    questions[q.id] = q;
+    if (q.status === 'pending')       renderPending(q);
+    else if (q.status === 'approved') renderDone(q, 'approved');
+    else if (q.status === 'rejected') renderDone(q, 'rejected');
+  });
+}
+
+// ── Create session ────────────────────────────────────────────────
+function createSession() {
+  var btn   = document.getElementById('create-btn');
+  var title = document.getElementById('qa-title-input').value.trim() || 'Q&A Session';
+  btn.disabled = true;
+  btn.textContent = 'Se creează...';
+
+  socket.emit('qaroom:create', { title }, function(res) {
+    if (res.error) {
+      btn.disabled = false;
+      btn.textContent = '▶ Creează sesiunea';
+      alert('Eroare: ' + res.error);
+      return;
+    }
+    myPin = res.pin;
+    localStorage.setItem('qa_active_pin', myPin);
+    try {
+      var pins = JSON.parse(localStorage.getItem('qa_pins') || '[]');
+      if (!pins.includes(myPin)) pins.push(myPin);
+      localStorage.setItem('qa_pins', JSON.stringify(pins));
+    } catch(e) {}
+    document.getElementById('hdr-pin').textContent   = myPin;
+    document.getElementById('hdr-title').textContent = title;
+    document.getElementById('setup-overlay').style.display = 'none';
+    document.getElementById('main-hdr').style.display  = 'flex';
+    document.getElementById('main-body').style.display = 'grid';
+    document.getElementById('mob-col-tabs').style.display = 'flex';
+  });
+}
+
+// ── Open screen ───────────────────────────────────────────────────
+function openScreen() {
+  window.open('/screen?pin=' + myPin, '_blank');
+}
+
+// ── Close session ─────────────────────────────────────────────────
+function closeSession() {
+  if (!confirm('Închizi sesiunea Q&A? Toți participanții vor fi deconectați, iar sesiunea va fi salvată.')) return;
+  socket.emit('qaroom:close', { pin: myPin });
+  localStorage.removeItem('qa_active_pin');
+  location.href = '/host';
+}
+
+// ── Moderate question ─────────────────────────────────────────────
+function moderate(id, action) {
+  socket.emit('qa:moderate', { pin: myPin, id: id, action: action });
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function escHtml(s) {
+  var d = document.createElement('div'); d.textContent = s; return d.innerHTML;
+}
+function fmtTime(ts) {
+  var d = new Date(ts);
+  return d.getHours() + ':' + (d.getMinutes()<10?'0':'') + d.getMinutes();
+}
+function updateBadge(type) {
+  document.getElementById('badge-' + type).textContent = counts[type];
+  var mob = document.getElementById('mob-badge-' + type);
+  if (mob) mob.textContent = counts[type];
+}
+function updateEmpty(type) {
+  var list  = document.getElementById('list-'  + type);
+  var empty = document.getElementById('empty-' + type);
+  if (!empty) return;
+  empty.style.display = counts[type] === 0 ? 'block' : 'none';
+}
+
+// ── Render a done card (approved or rejected) ─────────────────────
+function renderDone(q, status) {
+  var listId = status === 'approved' ? 'list-approved' : 'list-rejected';
+  var emptyId = status === 'approved' ? 'empty-approved' : 'empty-rejected';
+  var list  = document.getElementById(listId);
+  var empty = document.getElementById(emptyId);
+  if (empty) empty.style.display = 'none';
+  var card = document.createElement('div');
+  card.className = 'q-card ' + status;
+  card.id = 'card-done-' + q.id;
+  var reactHtml = status === 'approved'
+    ? '<div class="q-reactions" id="reacts-done-' + q.id + '"></div>'
+    : '';
+  card.innerHTML =
+    '<div class="q-text">' + escHtml(q.text) + '</div>' +
+    '<div class="q-meta">' + escHtml(q.author||'Anonim') + ' · ' + fmtTime(q.ts||Date.now()) + '</div>' +
+    '<span class="status-tag ' + status + '">' + (status==='approved'?'✓ Aprobată':'✕ Respinsă') + '</span>' +
+    reactHtml;
+  list.appendChild(card);
+  counts[status]++;
+  updateBadge(status);
+}
+
+// ── Render a pending card ─────────────────────────────────────────
+function renderPending(q) {
+  var list = document.getElementById('list-pending');
+  document.getElementById('empty-pending').style.display = 'none';
+
+  var card = document.createElement('div');
+  card.className = 'q-card pending';
+  card.id = 'card-' + q.id;
+  card.innerHTML =
+    '<div class="q-text">' + escHtml(q.text) + '</div>' +
+    '<div class="q-meta">' + escHtml(q.author||'Anonim') + ' · ' + fmtTime(q.ts||Date.now()) + '</div>' +
+    '<div class="q-actions">' +
+      '<button class="btn-approve" onclick="moderate(\'' + q.id + '\',\'approve\')">✓ Aprobă</button>' +
+      '<button class="btn-reject"  onclick="moderate(\'' + q.id + '\',\'reject\')">✕ Respinge</button>' +
+    '</div>';
+  list.appendChild(card);
+  counts.pending++;
+  updateBadge('pending');
+  // On mobile, auto-switch to pending tab to show new question
+  if (window.innerWidth <= 640 && mobActiveCol !== 'pending') {
+    setMobCol('pending');
+  }
+}
+
+// ── Move card after moderation ────────────────────────────────────
+function moveCard(id, status) {
+  var card = document.getElementById('card-' + id);
+  if (!card) return;
+
+  card.remove();
+  counts.pending = Math.max(0, counts.pending - 1);
+  updateBadge('pending');
+  updateEmpty('pending');
+
+  var q = questions[id];
+  if (!q) return;
+
+  var newCard = document.createElement('div');
+  newCard.className = 'q-card ' + status;
+  newCard.id = 'card-done-' + id;
+
+  if (status === 'approved') {
+    newCard.innerHTML =
+      '<div class="q-text">' + escHtml(q.text) + '</div>' +
+      '<div class="q-meta">' + escHtml(q.author||'Anonim') + ' · ' + fmtTime(q.ts||Date.now()) + '</div>' +
+      '<span class="status-tag approved">✓ Aprobată</span>' +
+      '<div class="q-reactions" id="reacts-done-' + id + '"></div>';
+    var listApproved = document.getElementById('list-approved');
+    document.getElementById('empty-approved').style.display = 'none';
+    listApproved.appendChild(newCard);
+    counts.approved++;
+    updateBadge('approved');
+    // Switch mobile to approved tab to confirm
+    if (window.innerWidth <= 640) setMobCol('approved');
+  } else {
+    newCard.innerHTML =
+      '<div class="q-text">' + escHtml(q.text) + '</div>' +
+      '<div class="q-meta">' + escHtml(q.author||'Anonim') + ' · ' + fmtTime(q.ts||Date.now()) + '</div>' +
+      '<span class="status-tag rejected">✕ Respinsă</span>';
+    var listRejected = document.getElementById('list-rejected');
+    document.getElementById('empty-rejected').style.display = 'none';
+    listRejected.appendChild(newCard);
+    counts.rejected++;
+    updateBadge('rejected');
+  }
+}
+
+// ── Socket events ─────────────────────────────────────────────────
+socket.on('qaQuestion', function(q) {
+  if (questions[q.id]) return;
+  questions[q.id] = q;
+  renderPending(q);
+});
+
+socket.on('qaModerated', function(data) {
+  moveCard(data.id, data.status);
+});
+
+socket.on('qa:reacted', function(data) {
+  // Update reaction chips on the approved card
+  var reactEl = document.getElementById('reacts-done-' + data.qId);
+  if (!reactEl) return;
+  var html = Object.entries(data.reactions)
+    .filter(function(e){ return e[1] > 0; })
+    .sort(function(a,b){ return b[1]-a[1]; })
+    .map(function(e){ return '<div class="q-react-chip">'+e[0]+' <span class="rc">'+e[1]+'</span></div>'; })
+    .join('');
+  reactEl.innerHTML = html;
+});
+
+socket.on('lobby:update', function(players) {
+  var n = Array.isArray(players) ? players.length : (players || 0);
+  document.getElementById('hdr-count').textContent = n;
+});
+</script>
+</body>
+</html>

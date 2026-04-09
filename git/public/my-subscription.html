@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abonamentul meu — QuizLive</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d1a;--surface:#13131f;--surface2:#1a1a2e;--border:rgba(255,255,255,.08);
+  --text:#f0f0ff;--muted:rgba(240,240,255,.55);--faint:rgba(240,240,255,.22);
+  --accent:#46D39A;--accent2:#3EC2FF;--purple:#a78bfa;--red:#ff5c7a;
+  --r8:8px;--r12:12px;--r16:16px;--r24:24px;
+}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:0}
+nav{position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,4vw,48px);height:60px;background:rgba(13,13,26,.9);backdrop-filter:blur(16px);border-bottom:1px solid var(--border)}
+.nav-logo{font-weight:900;font-size:1.1rem;text-decoration:none;color:var(--text)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--r8);border:1px solid var(--border);background:rgba(255,255,255,.06);color:var(--text);font-family:'Nunito',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .18s;text-decoration:none}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn-green{background:var(--accent);color:#000;border-color:transparent}
+.btn-green:hover{background:#3bbf87}
+.btn-red{background:rgba(255,92,122,.12);color:var(--red);border-color:rgba(255,92,122,.25)}
+.btn-red:hover{background:rgba(255,92,122,.2)}
+.btn-ghost{background:none;border-color:var(--border);color:var(--muted)}
+.btn-ghost:hover{color:var(--text)}
+
+main{max-width:820px;margin:0 auto;padding:clamp(24px,4vw,48px) clamp(16px,4vw,24px)}
+h1{font-size:clamp(1.5rem,3vw,2rem);font-weight:900;margin-bottom:4px}
+.subtitle{color:var(--muted);font-size:15px;margin-bottom:32px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r24);padding:24px;margin-bottom:20px}
+.card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.card-title{font-size:1rem;font-weight:900;margin-bottom:4px}
+.card-sub{font-size:13px;color:var(--muted)}
+.plan-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:4px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.06em}
+.badge-free{background:rgba(255,255,255,.08);color:var(--muted)}
+.badge-pro{background:rgba(70,211,154,.15);color:var(--accent)}
+.badge-team{background:rgba(62,194,255,.12);color:var(--accent2)}
+.badge-trial{background:rgba(167,139,250,.15);color:var(--purple)}
+.badge-canceled{background:rgba(255,92,122,.12);color:var(--red)}
+.badge-past_due{background:rgba(255,160,0,.12);color:#ffb300}
+.info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.info-item{background:var(--surface2);border-radius:var(--r12);padding:14px}
+.info-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:6px}
+.info-val{font-size:1.05rem;font-weight:800}
+.info-val.accent{color:var(--accent)}
+.info-val.warn{color:#ffb300}
+.info-val.red{color:var(--red)}
+.progress-bar{height:8px;background:rgba(255,255,255,.08);border-radius:999px;overflow:hidden;margin-top:6px}
+.progress-fill{height:100%;border-radius:999px;background:var(--accent);transition:width .6s}
+.progress-fill.warn{background:#ffb300}
+.section-label{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:12px}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:20px}
+.feat-chip{display:flex;align-items:center;gap:8px;background:var(--surface2);border-radius:var(--r8);padding:10px 14px;font-size:13px;font-weight:700;transition:background .15s}
+.feat-chip.locked{opacity:.5;cursor:default}
+.feat-icon{font-size:16px;flex-shrink:0}
+
+/* Upgrade cards */
+.upgrade-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.upgrade-card{border:1px solid var(--border);border-radius:var(--r16);padding:18px;background:var(--surface2);cursor:pointer;transition:all .2s}
+.upgrade-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.upgrade-card.current{border-color:var(--accent);opacity:.7;cursor:default;transform:none}
+.upgrade-name{font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.upgrade-price{font-size:1.6rem;font-weight:900;line-height:1}
+.upgrade-price span{font-size:13px;opacity:.6}
+.upgrade-savings{font-size:12px;color:var(--accent);margin:4px 0 10px}
+.upgrade-diff{font-size:12px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.upgrade-diff strong{color:var(--accent)}
+
+/* Invoices */
+.invoice-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.invoice-row:last-child{border-bottom:none}
+.invoice-date{font-size:14px;font-weight:700}
+.invoice-amount{font-size:14px;font-weight:800;color:var(--text)}
+.invoice-status{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(70,211,154,.12);color:var(--accent)}
+.invoice-status.failed{background:rgba(255,92,122,.12);color:var(--red)}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:999;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.show{display:flex}
+.modal-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r24);padding:28px;max-width:440px;width:100%}
+.modal-title{font-size:1.1rem;font-weight:900;margin-bottom:8px}
+.modal-body{color:var(--muted);font-size:14px;line-height:1.7;margin-bottom:20px}
+.modal-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1e1e30;border:1px solid var(--border);border-radius:var(--r12);padding:12px 20px;font-size:14px;font-weight:700;z-index:9999;transition:opacity .3s;pointer-events:none;opacity:0}
+.toast.show{opacity:1}
+.toast.success{border-color:rgba(70,211,154,.4);color:var(--accent)}
+.toast.error{border-color:rgba(255,92,122,.4);color:var(--red)}
+@media(max-width:520px){.info-grid{grid-template-columns:1fr 1fr}.upgrade-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav>
+  <a href="/host" class="nav-logo">🎮 QuizLive</a>
+  <a href="/host" class="btn">← Dashboard</a>
+</nav>
+
+<main>
+  <h1>Abonamentul meu</h1>
+  <p class="subtitle">Gestionează planul, plățile și funcționalitățile disponibile.</p>
+
+  <!-- PLAN CURENT -->
+  <div class="card" id="card-current">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Plan curent</div>
+        <div class="card-sub" id="plan-tagline">Se încarcă...</div>
+      </div>
+      <div id="plan-badge-wrap"></div>
+    </div>
+    <div class="info-grid" id="info-grid">
+      <div class="info-item"><div class="info-label">Status</div><div class="info-val" id="info-status">—</div></div>
+      <div class="info-item"><div class="info-label">Reînnoire</div><div class="info-val" id="info-renew">—</div></div>
+      <div class="info-item"><div class="info-label">Facturat</div><div class="info-val" id="info-billing">—</div></div>
+      <div class="info-item"><div class="info-label">Sumă</div><div class="info-val" id="info-amount">—</div></div>
+    </div>
+    <div id="trial-banner" style="display:none;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.2);border-radius:var(--r12);padding:12px 16px;margin-bottom:16px;font-size:14px">
+      🎁 <strong>Trial activ!</strong> <span id="trial-days"></span> Explorează toate funcționalitățile gratuit.
+    </div>
+    <div id="cancel-banner" style="display:none;background:rgba(255,92,122,.08);border:1px solid rgba(255,92,122,.2);border-radius:var(--r12);padding:12px 16px;margin-bottom:16px;font-size:14px;color:var(--red)">
+      ⚠️ Abonamentul va fi anulat pe <strong id="cancel-date"></strong>. Îți vei pierde accesul la funcționalitățile Pro.
+    </div>
+    <div class="section-label">Funcționalități incluse</div>
+    <div class="feat-grid" id="feat-grid"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="openPortal()">💳 Gestionează plata</button>
+      <button class="btn btn-ghost" id="btn-cancel" onclick="openCancelModal()" style="display:none">Anulează abonamentul</button>
+      <button class="btn btn-green" id="btn-resume" onclick="resumeSub()" style="display:none">Reactivează abonamentul</button>
+    </div>
+  </div>
+
+  <!-- UTILIZARE LIMITE -->
+  <div class="card" id="card-usage">
+    <div class="card-title" style="margin-bottom:16px">Utilizare</div>
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="info-label">Quiz-uri</div>
+        <div class="info-val accent" id="usage-quizzes">0 / 3</div>
+        <div class="progress-bar"><div class="progress-fill" id="prog-quizzes" style="width:0%"></div></div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Participanți max / sesiune</div>
+        <div class="info-val" id="usage-participants">20</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Admini</div>
+        <div class="info-val" id="usage-admins">1 / 1</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPGRADE -->
+  <div class="card" id="card-upgrade" style="display:none">
+    <div class="card-header" style="margin-bottom:0">
+      <div><div class="card-title">Upgrade plan</div><div class="card-sub">Plătești doar diferența — proporțional cu timpul rămas.</div></div>
+      <div class="toggle-wrap" style="display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:0">
+        <button id="tbtn-m" onclick="setBillingUpgrade('monthly')" style="padding:6px 14px;border-radius:999px;border:none;cursor:pointer;font-family:inherit;font-size:13px;font-weight:800;background:var(--accent);color:#000">Lunar</button>
+        <button id="tbtn-a" onclick="setBillingUpgrade('annual')" style="padding:6px 14px;border-radius:999px;border:none;cursor:pointer;font-family:inherit;font-size:13px;font-weight:800;background:none;color:var(--muted)">Anual</button>
+      </div>
+    </div>
+    <div class="upgrade-grid" style="margin-top:16px" id="upgrade-grid"></div>
+  </div>
+
+  <!-- FACTURI -->
+  <div class="card" id="card-invoices" style="display:none">
+    <div class="card-title" style="margin-bottom:16px">Facturi & Plăți</div>
+    <div id="invoices-list"></div>
+  </div>
+</main>
+
+<!-- CANCEL MODAL -->
+<div class="modal-overlay" id="cancel-modal">
+  <div class="modal-box">
+    <div class="modal-title">Anulezi abonamentul?</div>
+    <div class="modal-body">Vei păstra accesul la toate funcționalitățile <strong>până la <span id="modal-cancel-date"></span></strong>. După aceea, contul revine la planul Free.<br><br>Quiz-urile salvate rămân, dar nu vei mai putea găzdui sesiuni cu peste 20 de participanți sau accesa funcțiile Slido.</div>
+    <div class="modal-actions">
+      <button class="btn btn-red" onclick="confirmCancel()">Da, anulează</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Nu, păstrează</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const FEATURES_LABEL = {
+  quiz_basic:        { icon:'🎮', label:'Quiz-uri de bază' },
+  quiz_advanced:     { icon:'⚡', label:'Tipuri avansate' },
+  leaderboard:       { icon:'🏆', label:'Leaderboard live' },
+  export_csv:        { icon:'📥', label:'Export CSV' },
+  slido_polls:       { icon:'📊', label:'Sondaje live' },
+  slido_qa:          { icon:'💬', label:'Q&A cu vot' },
+  slido_wordcloud:   { icon:'☁️', label:'Word Cloud' },
+  branding:          { icon:'🎨', label:'Branding' },
+  team_library:      { icon:'📚', label:'Bibliotecă team' },
+  advanced_reports:  { icon:'📈', label:'Rapoarte avansate' },
+  priority_support:  { icon:'🛟', label:'Suport prioritar' },
+};
+const ALL_FEATURES = Object.keys(FEATURES_LABEL);
+
+// Which plan first unlocks each feature
+const FEATURE_PLAN = {
+  quiz_basic:      'free',
+  leaderboard:     'free',
+  quiz_advanced:   'pro',
+  export_csv:      'pro',
+  slido_polls:     'pro',
+  slido_qa:        'pro',
+  slido_wordcloud: 'pro',
+  branding:        'pro',
+  team_library:    'team',
+  advanced_reports:'team',
+  priority_support:'team',
+};
+const PLAN_BADGE_STYLE = {
+  pro:  'background:rgba(70,211,154,.15);color:#46D39A;border:1px solid rgba(70,211,154,.3)',
+  team: 'background:rgba(166,77,255,.15);color:#a64dff;border:1px solid rgba(166,77,255,.3)',
+};
+const PLANS = {
+  free:  { features:['quiz_basic','leaderboard'], limits:{ quizzes:3, participants:20, admins:1 } },
+  pro:   { features:['quiz_basic','quiz_advanced','leaderboard','export_csv','slido_polls','slido_qa','slido_wordcloud','branding'], limits:{ quizzes:-1, participants:200, admins:1 } },
+  team:  { features:['quiz_basic','quiz_advanced','leaderboard','export_csv','slido_polls','slido_qa','slido_wordcloud','branding','team_library','advanced_reports','priority_support'], limits:{ quizzes:-1, participants:500, admins:10 } },
+};
+const PLANS_META = {
+  free:  { label:'Free',  monthlyPrice:0,  annualPrice:0 },
+  pro:   { label:'Pro',   monthlyPrice:9,  annualPrice:7 },
+  team:  { label:'Team',  monthlyPrice:29, annualPrice:23 },
+};
+let subData = null;
+let upgradeInterval = 'monthly';
+
+async function api(url, opts={}) {
+  const r = await fetch(url, { credentials:'include', headers:{'Content-Type':'application/json'}, ...opts });
+  return r.json();
+}
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('ro-RO', { day:'numeric', month:'long', year:'numeric' });
+}
+
+function daysLeft(iso) {
+  if (!iso) return 0;
+  return Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 86400000));
+}
+
+async function loadSub() {
+  // Try full subscription endpoint (needs subscription-routes.js integrated)
+  // Falls back gracefully to /api/me data if Stripe not yet set up
+  try {
+    subData = await api('/api/subscription');
+    // If server returned an error object, treat as free plan
+    if (subData.error || !subData.plan) throw new Error('not_ready');
+  } catch(e) {
+    // Fallback: use /api/me to at least show user's plan from DB
+    try {
+      const me = await api('/api/me');
+      const plan = me.user?.plan || 'free';
+      subData = {
+        plan,
+        status: 'active',
+        billing: 'monthly',
+        amount: plan === 'pro' ? 900 : plan === 'team' ? 2900 : 0,
+        currency: 'eur',
+        currentPeriodEnd: null,
+        cancel_at_period_end: false,
+        features: PLANS[plan]?.features || PLANS.free.features,
+        limits: PLANS[plan]?.limits || PLANS.free.limits,
+      };
+    } catch(e2) {
+      // Full offline fallback
+      subData = { plan:'free', status:'active', billing:'monthly', amount:0, currency:'eur',
+        currentPeriodEnd:null, cancel_at_period_end:false,
+        features: PLANS.free.features, limits: PLANS.free.limits };
+    }
+  }
+  const plan = subData.plan || 'free';
+  const meta = PLANS_META[plan];
+
+  // Badge
+  document.getElementById('plan-badge-wrap').innerHTML =
+    `<span class="plan-badge badge-${subData.status==='trialing'?'trial':subData.cancel_at_period_end?'canceled':plan}">${
+      subData.status==='trialing'?'Trial':subData.cancel_at_period_end?'Anulat':meta.label
+    }</span>`;
+  document.getElementById('plan-tagline').textContent =
+    plan==='free' ? 'Plan gratuit · funcționalități de bază' :
+    plan==='pro'  ? 'Acces complet la toate funcțiile' :
+    'Funcționalități enterprise pentru echipe';
+
+  // Info grid
+  const d = daysLeft(subData.currentPeriodEnd);
+  document.getElementById('info-status').textContent = subData.status==='trialing'?'Trial activ':subData.status==='past_due'?'Plată restantă':subData.status==='canceled'?'Anulat':'Activ';
+  document.getElementById('info-status').className = 'info-val' + (subData.status==='past_due'?' warn':subData.status==='canceled'?' red':'');
+  document.getElementById('info-renew').innerHTML = subData.currentPeriodEnd
+    ? `${fmtDate(subData.currentPeriodEnd)}<br><span style="font-size:12px;color:var(--muted)">${d} zile rămase</span>` : '—';
+  document.getElementById('info-billing').textContent = subData.billing==='annual'?'Anual':'Lunar';
+  document.getElementById('info-amount').textContent = plan==='free'?'Gratuit':
+    `€${(subData.amount/100).toFixed(2)}`;
+
+  // Trial banner
+  if (subData.status === 'trialing') {
+    const tb = document.getElementById('trial-banner');
+    tb.style.display='block';
+    document.getElementById('trial-days').textContent = `Mai ai ${daysLeft(subData.currentPeriodEnd)} zile de trial.`;
+  }
+  // Cancel banner
+  if (subData.cancel_at_period_end) {
+    document.getElementById('cancel-banner').style.display='block';
+    document.getElementById('cancel-date').textContent = fmtDate(subData.currentPeriodEnd);
+    document.getElementById('modal-cancel-date').textContent = fmtDate(subData.currentPeriodEnd);
+    document.getElementById('btn-resume').style.display='inline-flex';
+  } else if (plan !== 'free') {
+    document.getElementById('btn-cancel').style.display='inline-flex';
+  }
+
+  // Features
+  const fg = document.getElementById('feat-grid');
+  fg.innerHTML = '';
+  ALL_FEATURES.forEach(f => {
+    const has = (subData.features||[]).includes(f);
+    const fl = FEATURES_LABEL[f];
+    const reqPlan = FEATURE_PLAN[f];
+    const badgeStyle = (!has && reqPlan && PLAN_BADGE_STYLE[reqPlan]) ? PLAN_BADGE_STYLE[reqPlan] : '';
+    const badge = (!has && reqPlan && reqPlan !== 'free')
+      ? `<span style="margin-left:auto;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em;${badgeStyle}">${reqPlan.toUpperCase()}</span>`
+      : '';
+    fg.innerHTML += `<div class="feat-chip${has?'':' locked'}" style="${has?'':'opacity:.5;'}" title="${has?'Inclus în planul tău':'Disponibil în planul '+((reqPlan||'').toUpperCase())}"><span class="feat-icon">${fl.icon}</span><span style="flex:1">${fl.label}</span>${badge}${has?'<span style="margin-left:auto;font-size:14px">✅</span>':''}</div>`;
+  });
+
+  // Usage
+  const limits = subData.limits || {};
+  loadUsage(limits);
+
+  // Upgrade section
+  if (plan !== 'team') {
+    document.getElementById('card-upgrade').style.display='block';
+    renderUpgradeGrid();
+  }
+  // Invoices
+  loadInvoices();
+}
+
+async function loadUsage(limits) {
+  try {
+    // Try usage endpoint, fall back to quiz count from /api/quizzes
+    let usage = { quizCount: 0 };
+    try {
+      const r = await fetch('/api/subscription/usage', { credentials: 'include' });
+      if (r.ok) usage = await r.json();
+      else {
+        // Fallback: count from /api/quizzes
+        const qs = await fetch('/api/quizzes', { credentials: 'include' });
+        if (qs.ok) { const arr = await qs.json(); usage = { quizCount: arr.length }; }
+      }
+    } catch(e) {}
+    const fakeUsage = usage;
+    const qCount = fakeUsage.quizCount || 0;
+    const qLimit = limits.quizzes === -1 ? '∞' : limits.quizzes;
+    document.getElementById('usage-quizzes').textContent = `${qCount} / ${qLimit}`;
+    if (limits.quizzes > 0) {
+      const pct = Math.min(100, (qCount / limits.quizzes) * 100);
+      const pf = document.getElementById('prog-quizzes');
+      pf.style.width = pct + '%';
+      if (pct >= 80) pf.classList.add('warn');
+    }
+    document.getElementById('usage-participants').textContent = limits.participants;
+    document.getElementById('usage-admins').textContent = `1 / ${limits.admins}`;
+  } catch(e) {}
+}
+
+async function loadInvoices() {
+  const data = await api('/api/subscription/invoices');
+  if (!data.invoices || !data.invoices.length) return;
+  document.getElementById('card-invoices').style.display='block';
+  const list = document.getElementById('invoices-list');
+  list.innerHTML = data.invoices.map(inv => `
+    <div class="invoice-row">
+      <div>
+        <div class="invoice-date">${fmtDate(new Date(inv.created_at).toISOString())}</div>
+        <div style="font-size:12px;color:var(--muted)">${inv.period_start?fmtDate(new Date(inv.period_start*1000).toISOString()):''}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="invoice-amount">€${(inv.amount_paid/100).toFixed(2)}</span>
+        <span class="invoice-status ${inv.status==='paid'?'':'failed'}">${inv.status==='paid'?'Plătit':'Eșuat'}</span>
+        ${inv.invoice_pdf?`<a href="${inv.invoice_pdf}" target="_blank" class="btn btn-ghost" style="padding:5px 10px;font-size:12px">PDF</a>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function setBillingUpgrade(mode) {
+  upgradeInterval = mode;
+  document.getElementById('tbtn-m').style.background = mode==='monthly'?'var(--accent)':'none';
+  document.getElementById('tbtn-m').style.color = mode==='monthly'?'#000':'var(--muted)';
+  document.getElementById('tbtn-a').style.background = mode==='annual'?'var(--accent)':'none';
+  document.getElementById('tbtn-a').style.color = mode==='annual'?'#000':'var(--muted)';
+  renderUpgradeGrid();
+}
+
+function renderUpgradeGrid() {
+  if (!subData) return;
+  const currentPlan = subData.plan || 'free';
+  const grid = document.getElementById('upgrade-grid');
+  const order = ['free','pro','team'];
+  grid.innerHTML = order.map(p => {
+    const m = PLANS_META[p];
+    const isCurrent = p === currentPlan;
+    const price = upgradeInterval==='annual' ? m.annualPrice : m.monthlyPrice;
+    const curPrice = upgradeInterval==='annual' ? PLANS_META[currentPlan].annualPrice : PLANS_META[currentPlan].monthlyPrice;
+    const diff = price - curPrice;
+    const savingsAnnual = p!=='free' ? ((m.monthlyPrice - m.annualPrice)*12) : 0;
+    return `<div class="upgrade-card${isCurrent?' current':''}" onclick="${isCurrent?'':(`doUpgrade('${p}')`)}">
+      <div class="upgrade-name" style="${p==='pro'?'color:var(--accent)':p==='team'?'color:var(--accent2)':''}">${m.label}</div>
+      <div class="upgrade-price">${price===0?'Gratuit':'€'+price}<span>${price>0?'/lună':''}</span></div>
+      ${upgradeInterval==='annual'&&savingsAnnual>0?`<div class="upgrade-savings">Economisești €${savingsAnnual}/an</div>`:'<div style="height:20px"></div>'}
+      ${isCurrent?`<button class="btn btn-ghost" style="width:100%;margin-top:8px;cursor:default">Plan curent</button>`:
+        p==='team'?`<button class="btn" style="width:100%;margin-top:8px;background:rgba(62,194,255,.1);color:var(--accent2);border-color:rgba(62,194,255,.2)">Upgrade →</button>`:
+        diff>0?`<button class="btn btn-green" style="width:100%;margin-top:8px">Upgrade →</button>`:
+        `<button class="btn btn-ghost" style="width:100%;margin-top:8px">Downgrade</button>`}
+      ${diff>0&&!isCurrent?`<div class="upgrade-diff">Plătești doar <strong>+€${diff.toFixed(0)}/lună</strong> diferența pro-rata</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+async function doUpgrade(plan) {
+  if (plan === 'free') {
+    openCancelModal(); return;
+  }
+  const r = await api('/api/subscription/checkout', {
+    method:'POST', body: JSON.stringify({ plan, interval: upgradeInterval })
+  });
+  if (r.url) { window.location.href = r.url; return; }
+  if (r.upgraded) { showToast('Upgrade realizat cu succes! ✅'); setTimeout(()=>location.reload(),1500); return; }
+  showToast(r.error || 'Eroare la procesare', 'error');
+}
+
+async function openPortal() {
+  const r = await api('/api/subscription/portal', { method:'POST' });
+  if (r.url) window.open(r.url, '_blank');
+  else showToast('Nu există cont de facturare configurat.', 'error');
+}
+
+function openCancelModal() {
+  document.getElementById('cancel-modal').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('cancel-modal').classList.remove('show');
+}
+async function confirmCancel() {
+  closeModal();
+  const r = await api('/api/subscription/cancel', { method:'POST' });
+  if (r.cancelled) { showToast('Abonament anulat. Accesul rămâne activ până la ' + fmtDate(r.accessUntil)); setTimeout(()=>location.reload(),2000); }
+  else showToast(r.error||'Eroare','error');
+}
+async function resumeSub() {
+  const r = await api('/api/subscription/resume', { method:'POST' });
+  if (r.resumed) { showToast('Abonament reactivat! ✅'); setTimeout(()=>location.reload(),1500); }
+  else showToast(r.error||'Eroare','error');
+}
+
+// Auth check before loading
+(async () => {
+  try {
+    const me = await fetch('/api/me', { credentials: 'include' }).then(r => r.json());
+    if (!me.loggedIn) { window.location.href = '/login'; return; }
+  } catch(e) {}
+  loadSub();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prețuri — QuizLive</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900;1000&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d0d1a;--s:#13131f;--s2:#1a1a2e;--border:rgba(255,255,255,.1);--text:#f0f0ff;--muted:rgba(240,240,255,.5);--accent:#46D39A;--purple:#a64dff;--blue:#3EC2FF;--r:16px}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+nav{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(13,13,26,.92);backdrop-filter:blur(12px);z-index:100}
+.nav-logo{font-size:1.1rem;font-weight:1000;text-decoration:none;color:var(--text);display:flex;align-items:center;gap:6px}
+.nav-logo span{color:var(--accent)}
+.nav-right{display:flex;align-items:center;gap:8px}
+.btn-ghost{padding:8px 14px;border:1px solid var(--border);border-radius:10px;background:none;color:var(--text);font-family:'Nunito',sans-serif;font-size:13px;font-weight:800;cursor:pointer;text-decoration:none;transition:all .18s}
+.btn-ghost:hover{background:rgba(255,255,255,.08)}
+.btn-cta{padding:8px 16px;border:none;border-radius:10px;background:var(--accent);color:#000;font-family:'Nunito',sans-serif;font-size:13px;font-weight:900;cursor:pointer;text-decoration:none;transition:all .18s}
+.btn-cta:hover{background:#3bbf87}
+.hero{text-align:center;padding:64px 24px 48px}
+.hero h1{font-size:clamp(2rem,5vw,3.2rem);font-weight:1000;line-height:1.15;margin-bottom:16px}
+.hero h1 span{background:linear-gradient(135deg,var(--accent),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{font-size:1.05rem;color:var(--muted);max-width:520px;margin:0 auto 32px}
+.toggle-wrap{display:inline-flex;background:var(--s);border:1px solid var(--border);border-radius:12px;padding:4px;gap:2px;margin-bottom:48px}
+.toggle-btn{padding:8px 20px;border:none;border-radius:9px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:800;cursor:pointer;transition:all .18s;background:none;color:var(--muted)}
+.toggle-btn.active{background:var(--accent);color:#000}
+.save-badge{display:inline-block;background:rgba(70,211,154,.15);border:1px solid rgba(70,211,154,.3);color:var(--accent);font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;max-width:980px;margin:0 auto;padding:0 20px 64px}
+.plan-card{background:var(--s);border:1px solid var(--border);border-radius:24px;padding:32px 28px;display:flex;flex-direction:column;gap:20px;position:relative;transition:transform .2s,box-shadow .2s}
+.plan-card:hover{transform:translateY(-4px);box-shadow:0 16px 48px rgba(0,0,0,.4)}
+.plan-card.featured{background:linear-gradient(145deg,rgba(70,211,154,.08),rgba(62,194,255,.06));border-color:rgba(70,211,154,.3);box-shadow:0 0 0 1px rgba(70,211,154,.15),0 20px 60px rgba(70,211,154,.1)}
+.featured-tag{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,var(--accent),var(--blue));color:#000;font-size:12px;font-weight:900;padding:4px 14px;border-radius:999px;white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}
+.plan-name{font-size:1rem;font-weight:900;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.plan-price{display:flex;align-items:flex-end;gap:4px;line-height:1}
+.plan-price .amount{font-size:3rem;font-weight:1000}
+.plan-price .currency{font-size:1.2rem;font-weight:900;margin-bottom:10px}
+.plan-price .period{font-size:14px;color:var(--muted);margin-bottom:8px;margin-left:2px}
+.plan-desc{font-size:14px;color:var(--muted);line-height:1.5}
+.plan-limits{display:flex;gap:10px;flex-wrap:wrap}
+.limit-chip{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;white-space:nowrap}
+.limit-chip b{color:var(--accent)}
+.features-list{display:flex;flex-direction:column;gap:8px;flex:1}
+.feat{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700}
+.feat .check{font-size:16px;flex-shrink:0}
+.feat.locked{opacity:.4}
+.plan-btn{padding:13px;border:none;border-radius:12px;font-family:'Nunito',sans-serif;font-size:15px;font-weight:900;cursor:pointer;transition:all .18s;text-align:center;text-decoration:none;display:block}
+.plan-btn.free{background:rgba(255,255,255,.08);color:var(--text);border:1px solid var(--border)}
+.plan-btn.free:hover{background:rgba(255,255,255,.14)}
+.plan-btn.pro{background:var(--accent);color:#000}
+.plan-btn.pro:hover{background:#3bbf87;transform:translateY(-1px)}
+.plan-btn.team{background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff}
+.plan-btn.team:hover{opacity:.9;transform:translateY(-1px)}
+.faq{max-width:720px;margin:0 auto;padding:0 24px 80px}
+.faq h2{font-size:1.6rem;font-weight:900;text-align:center;margin-bottom:32px}
+.faq-item{border-bottom:1px solid var(--border);padding:18px 0}
+.faq-q{font-size:15px;font-weight:900;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.faq-q .arrow{transition:transform .2s;opacity:.5;font-size:12px}
+.faq-item.open .arrow{transform:rotate(180deg)}
+.faq-a{font-size:14px;color:var(--muted);line-height:1.6;margin-top:12px;display:none}
+.faq-item.open .faq-a{display:block}
+@media(max-width:600px){.plans{grid-template-columns:1fr}.hero h1{font-size:1.8rem}}
+</style>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">🎮 Quiz<span>Live</span></a>
+  <div class="nav-right" id="nav-right">
+    <a href="/login" class="btn-ghost">Intră în cont</a>
+    <a href="/register" class="btn-cta">Încearcă gratuit</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <h1>Planuri clare,<br><span>fără surprize</span></h1>
+  <p>14 zile trial Pro gratuit. Anulezi oricând, fără întrebări.</p>
+  <div class="toggle-wrap">
+    <button class="toggle-btn active" onclick="setInterval_('monthly')">Lunar</button>
+    <button class="toggle-btn" onclick="setInterval_('annual')">Anual <span class="save-badge">-22%</span></button>
+  </div>
+</section>
+
+<div class="plans">
+  <!-- FREE -->
+  <div class="plan-card">
+    <div>
+      <div class="plan-name">Free</div>
+      <div class="plan-price"><span class="currency">€</span><span class="amount">0</span><span class="period">/ lună</span></div>
+    </div>
+    <p class="plan-desc">Perfect pentru a experimenta și primele sesiuni cu clasa sau echipa.</p>
+    <div class="plan-limits">
+      <div class="limit-chip"><b>3</b> quiz-uri</div>
+      <div class="limit-chip"><b>20</b> jucători/sesiune</div>
+      <div class="limit-chip"><b>1</b> admin</div>
+    </div>
+    <div class="features-list">
+      <div class="feat">✅ <span>Quiz cu 6 tipuri de întrebări</span></div>
+      <div class="feat">✅ <span>Leaderboard live</span></div>
+      <div class="feat">✅ <span>QR code pentru join</span></div>
+      <div class="feat locked">⬜ <span>Export CSV</span></div>
+      <div class="feat locked">⬜ <span>Sondaje live (Slido)</span></div>
+      <div class="feat locked">⬜ <span>Q&A live</span></div>
+      <div class="feat locked">⬜ <span>Branding personalizat</span></div>
+    </div>
+    <a href="/register" class="plan-btn free">Începe gratuit</a>
+  </div>
+
+  <!-- PRO -->
+  <div class="plan-card featured">
+    <div class="featured-tag">⭐ Cel mai popular</div>
+    <div>
+      <div class="plan-name" style="color:var(--accent)">Pro</div>
+      <div class="plan-price">
+        <span class="currency">€</span>
+        <span class="amount" id="pro-price">9</span>
+        <span class="period">/ lună</span>
+      </div>
+      <div id="pro-annual-note" style="display:none;font-size:12px;color:var(--muted);margin-top:4px">facturat €84 / an — economisești €24</div>
+    </div>
+    <p class="plan-desc">Pentru profesori, traineri și prezentatori care vor mai mult impact.</p>
+    <div class="plan-limits">
+      <div class="limit-chip"><b>∞</b> quiz-uri</div>
+      <div class="limit-chip"><b>200</b> jucători/sesiune</div>
+      <div class="limit-chip"><b>1</b> admin</div>
+    </div>
+    <div class="features-list">
+      <div class="feat">✅ <span>Tot ce include Free</span></div>
+      <div class="feat">✅ <span>Quiz-uri nelimitate</span></div>
+      <div class="feat">✅ <span>Export CSV rezultate</span></div>
+      <div class="feat">✅ <span>Sondaje live (polls)</span></div>
+      <div class="feat">✅ <span>Q&A live cu upvote</span></div>
+      <div class="feat">✅ <span>Word cloud live</span></div>
+      <div class="feat">✅ <span>Branding + logo propriu</span></div>
+    </div>
+    <a href="/register?plan=pro" class="plan-btn pro" id="btn-pro" onclick="startCheckout('pro');return false;">14 zile gratuit →</a>
+  </div>
+
+  <!-- TEAM -->
+  <div class="plan-card">
+    <div>
+      <div class="plan-name" style="color:var(--purple)">Team</div>
+      <div class="plan-price">
+        <span class="currency">€</span>
+        <span class="amount" id="team-price">29</span>
+        <span class="period">/ lună</span>
+      </div>
+      <div id="team-annual-note" style="display:none;font-size:12px;color:var(--muted);margin-top:4px">facturat €276 / an — economisești €72</div>
+    </div>
+    <p class="plan-desc">Pentru organizații, universități și echipe mari cu mai mulți creatori.</p>
+    <div class="plan-limits">
+      <div class="limit-chip"><b>∞</b> quiz-uri</div>
+      <div class="limit-chip"><b>500</b> jucători/sesiune</div>
+      <div class="limit-chip"><b>10</b> admini</div>
+    </div>
+    <div class="features-list">
+      <div class="feat">✅ <span>Tot ce include Pro</span></div>
+      <div class="feat">✅ <span>10 conturi admin</span></div>
+      <div class="feat">✅ <span>Bibliotecă partajată quiz-uri</span></div>
+      <div class="feat">✅ <span>Rapoarte avansate per sesiune</span></div>
+      <div class="feat">✅ <span>Suport prioritar</span></div>
+      <div class="feat">✅ <span>SSO (coming soon)</span></div>
+    </div>
+    <a href="/register?plan=team" class="plan-btn team" id="btn-team" onclick="startCheckout('team');return false;">14 zile gratuit →</a>
+  </div>
+</div>
+
+<!-- FAQ -->
+<section class="faq">
+  <h2>Întrebări frecvente</h2>
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">Pot anula oricând? <span class="arrow">▼</span></div>
+    <div class="faq-a">Da, anulezi din dashboard cu un singur click. Ai acces până la sfârșitul perioadei plătite, fără taxe suplimentare.</div>
+  </div>
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">Ce se întâmplă cu quiz-urile dacă downgrade-uiesc? <span class="arrow">▼</span></div>
+    <div class="faq-a">Toate quiz-urile rămân salvate. Poți edita primele 3; celelalte sunt read-only până când upgrade-uiești din nou.</div>
+  </div>
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">Oferiți reduceri pentru instituții educaționale? <span class="arrow">▼</span></div>
+    <div class="faq-a">Da! Scrieți-ne la contact@quizlive.ro cu dovada statutului educațional și vă oferim 50% reducere.</div>
+  </div>
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">Cum funcționează trial-ul de 14 zile? <span class="arrow">▼</span></div>
+    <div class="faq-a">Accesezi toate funcționalitățile Pro fără card bancar. La finalul trial-ului, dacă nu adaugi card, revii automat la Free.</div>
+  </div>
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">Ce metode de plată acceptați? <span class="arrow">▼</span></div>
+    <div class="faq-a">Card bancar (Visa, Mastercard, Amex) prin Stripe. Plata e 100% securizată.</div>
+  </div>
+</section>
+
+<script>
+let _interval = 'monthly';
+let _loggedIn = false;
+
+// Check auth state immediately
+fetch('/api/me', { credentials: 'include' })
+  .then(r => r.json())
+  .then(d => {
+    _loggedIn = !!(d.loggedIn && d.user);
+    if (_loggedIn) {
+      const plan = d.user.plan || 'free';
+      // Update nav
+      const nr = document.getElementById('nav-right');
+      if (nr) nr.innerHTML = `<a href="/host" class="btn-ghost">🎛 Dashboard</a><a href="/subscription" class="btn-cta">Abonamentul meu</a>`;
+      // Update CTA buttons text
+      if (plan === 'pro') {
+        const b = document.getElementById('btn-pro');
+        b.textContent = 'Plan curent ✓'; b.style.opacity = '.5'; b.style.pointerEvents = 'none';
+      }
+      if (plan === 'team') {
+        const b = document.getElementById('btn-team');
+        b.textContent = 'Plan curent ✓'; b.style.opacity = '.5'; b.style.pointerEvents = 'none';
+      }
+      // Change button text to reflect logged-in state
+      if (plan === 'free') {
+        const pb = document.getElementById('btn-pro');
+        const tb = document.getElementById('btn-team');
+        if (pb) pb.textContent = 'Upgrade la Pro →';
+        if (tb) tb.textContent = 'Upgrade la Team →';
+      }
+    }
+  }).catch(() => {});
+function setInterval_(v) {
+  _interval = v;
+  document.querySelectorAll('.toggle-btn').forEach((b,i) => b.classList.toggle('active', (i===0&&v==='monthly')||(i===1&&v==='annual')));
+  document.getElementById('pro-price').textContent  = v==='annual' ? '7'  : '9';
+  document.getElementById('team-price').textContent = v==='annual' ? '23' : '29';
+  document.getElementById('pro-annual-note').style.display  = v==='annual' ? 'block' : 'none';
+  document.getElementById('team-annual-note').style.display = v==='annual' ? 'block' : 'none';
+  // Don't override href if logged in (handled by startCheckout)
+  if (!_loggedIn) {
+    document.getElementById('btn-pro').href  = '/register?plan=pro&interval=' + v;
+    document.getElementById('btn-team').href = '/register?plan=team&interval=' + v;
+  }
+}
+
+async function startCheckout(plan) {
+  if (!_loggedIn) {
+    // Not logged in → register first, then auto-checkout
+    window.location.href = '/register?plan=' + plan + '&interval=' + _interval;
+    return;
+  }
+  // Logged in → go straight to Stripe Checkout
+  const btn = document.getElementById('btn-' + plan);
+  const origText = btn.textContent;
+  btn.textContent = 'Se pregătește plata...';
+  btn.style.pointerEvents = 'none';
+  try {
+    const r = await fetch('/api/subscription/checkout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan, interval: _interval })
+    });
+    const data = await r.json();
+    if (data.url) {
+      window.location.href = data.url; // Stripe Checkout
+    } else if (data.upgraded) {
+      window.location.href = '/subscription?upgraded=1';
+    } else {
+      alert(data.error || 'Eroare la checkout');
+      btn.textContent = origText;
+      btn.style.pointerEvents = '';
+    }
+  } catch(e) {
+    alert('Eroare la server. Încearcă din nou.');
+    btn.textContent = origText;
+    btn.style.pointerEvents = '';
+  }
+}
+function toggleFaq(el) {
+  const item = el.closest('.faq-item');
+  item.classList.toggle('open');
+}
+// auth handled at top
+</script>
+</body></html>

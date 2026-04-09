@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Q&A – Ecran</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900;1000&display=swap" rel="stylesheet">
+<style>
+:root{--green:#46D39A;--purple:#46178f;--purple2:#7b2fff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Nunito',sans-serif;background:#1a0538;color:#fff;min-height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── TOP BAR ── */
+.top-bar{display:flex;align-items:center;justify-content:space-between;padding:18px 36px;background:rgba(0,0,0,.3);border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0}
+.top-logo{font-size:22px;font-weight:1000;letter-spacing:-1px}
+.top-logo span{color:#a64dff}
+.top-title{font-size:17px;font-weight:900;opacity:.7}
+.top-count{background:rgba(70,211,154,.15);color:var(--green);border:1px solid rgba(70,211,154,.3);border-radius:20px;padding:4px 16px;font-size:14px;font-weight:900}
+
+/* ── MAIN LAYOUT ── */
+.main{flex:1;display:grid;grid-template-columns:320px 1fr;gap:0;min-height:0;overflow:hidden}
+
+/* ── LEFT: PIN + QR ── */
+.left-panel{background:rgba(0,0,0,.25);border-right:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:40px 32px;flex-shrink:0}
+.pin-label{font-size:11px;font-weight:900;letter-spacing:3px;text-transform:uppercase;opacity:.4}
+.pin-big{font-size:72px;font-weight:1000;letter-spacing:-2px;line-height:1;color:#fff}
+.pin-url{font-size:13px;font-weight:700;opacity:.4;margin-top:-8px}
+.qr-wrap{background:#fff;border-radius:16px;padding:10px;width:180px;height:180px;display:flex;align-items:center;justify-content:center}
+.qr-wrap img{width:160px;height:160px;display:block}
+.scan-hint{font-size:13px;font-weight:800;opacity:.4;text-align:center;line-height:1.6}
+
+/* ── RIGHT: APPROVED QUESTIONS FEED ── */
+.right-panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.feed-header{padding:20px 32px 12px;font-size:12px;font-weight:900;letter-spacing:2px;text-transform:uppercase;opacity:.35;flex-shrink:0;border-bottom:1px solid rgba(255,255,255,.06)}
+.feed-list{flex:1;overflow-y:auto;padding:20px 32px;display:flex;flex-direction:column;gap:16px}
+.feed-list::-webkit-scrollbar{width:4px}
+.feed-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px}
+.feed-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;opacity:.2;gap:12px;font-size:16px;font-weight:800;text-align:center;line-height:1.8}
+.feed-empty .big-icon{font-size:64px}
+.q-card{background:rgba(255,255,255,.06);border:1px solid rgba(70,211,154,.15);border-radius:20px;padding:22px 28px;animation:slideIn .5s cubic-bezier(0.16,1,0.3,1)}
+.q-card.new-highlight{border-color:rgba(70,211,154,.5);background:rgba(70,211,154,.08);animation:slideIn .5s cubic-bezier(0.16,1,0.3,1),highlight 2s ease 0.5s forwards}
+.q-text{font-size:20px;font-weight:800;line-height:1.5;color:#fff}
+.q-meta{margin-top:10px;font-size:13px;font-weight:700;opacity:.35;display:flex;align-items:center;gap:8px}
+.q-meta-avatar{font-size:16px}
+
+/* ── LATEST QUESTION SPOTLIGHT (bottom bar) ── */
+.spotlight-bar{display:none;background:linear-gradient(90deg,rgba(70,25,143,.9),rgba(123,47,255,.7));border-top:1px solid rgba(255,255,255,.1);padding:16px 36px;align-items:center;gap:16px;flex-shrink:0;animation:slideUp .4s ease}
+.spotlight-bar.visible{display:flex}
+.spotlight-icon{font-size:28px;flex-shrink:0}
+.spotlight-text{font-size:16px;font-weight:800;flex:1;line-height:1.4}
+.spotlight-label{font-size:11px;font-weight:900;letter-spacing:2px;text-transform:uppercase;opacity:.5;flex-shrink:0}
+
+@keyframes slideIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+@keyframes highlight{0%{border-color:rgba(70,211,154,.5);background:rgba(70,211,154,.08)}100%{border-color:rgba(70,211,154,.15);background:rgba(255,255,255,.06)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.live-dot{width:8px;height:8px;background:var(--green);border-radius:50%;animation:pulse 2s infinite;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div class="top-logo">Quiz<span>Live</span></div>
+  <div class="top-title" id="sc-title">Q&A Session</div>
+  <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+    <div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:5px 14px;font-size:13px;font-weight:900;letter-spacing:2px" id="sc-pin-top"></div>
+    <div class="top-count"><span class="live-dot" style="display:inline-block;margin-right:6px;vertical-align:middle"></span><span id="sc-count">0</span> participanți</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- LEFT: PIN + QR -->
+  <div class="left-panel">
+    <div>
+      <div class="pin-label">Cod Q&amp;A</div>
+      <div class="pin-big" id="sc-pin">------</div>
+      <div class="pin-url" id="sc-url"></div>
+    </div>
+    <div class="qr-wrap">
+      <img id="sc-qr" src="" alt="QR">
+    </div>
+    <div class="scan-hint">Scanează codul QR<br>sau mergi la adresa de mai sus<br>și introdu PIN-ul</div>
+  </div>
+
+  <!-- RIGHT: FEED -->
+  <div class="right-panel">
+    <div class="feed-header">💬 Întrebări</div>
+    <div class="feed-list" id="sc-feed">
+      <div class="feed-empty" id="sc-empty">
+        <div class="big-icon">💬</div>
+        Nicio întrebare încă.<br>
+        <span style="font-size:13px">Participanții pot trimite întrebări accesând link-ul.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SPOTLIGHT BAR (latest question) -->
+<div class="spotlight-bar" id="sc-spotlight">
+  <div class="spotlight-icon">💬</div>
+  <div class="spotlight-text" id="sc-spotlight-text"></div>
+  <div class="spotlight-label">Ultimă întrebare</div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const params  = new URLSearchParams(location.search);
+const PIN     = (params.get('pin') || '').replace(/\D/g,'');
+const BASE_URL = location.origin;
+
+if (!PIN) {
+  document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-size:24px;font-weight:800;opacity:.4">⚠️ Niciun PIN specificat în URL.<br>Exemplu: /screen?pin=123456</div>';
+}
+
+// ── State ──
+var approved = [];
+var participantCount = 0;
+var spotlightTimer = null;
+
+// ── UI setup ──
+document.getElementById('sc-pin').textContent = PIN;
+var url = BASE_URL + '/play?pin=' + PIN;
+document.getElementById('sc-url').textContent = url;
+document.getElementById('sc-qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(url);
+
+// ── Socket ──
+var socket = io();
+
+socket.on('connect', function() {
+  socket.emit('screen:join', { pin: PIN });
+});
+
+socket.on('screen:init', function(data) {
+  if (data.title) document.getElementById('sc-title').textContent = data.title;
+  var pinEl = document.getElementById('sc-pin-top');
+  if (pinEl) pinEl.textContent = PIN;
+  updateCount(data.players || 0);
+  if (data.approvedQuestions && data.approvedQuestions.length) {
+    data.approvedQuestions.forEach(function(q){ addQuestion(q, false); });
+  }
+});
+
+socket.on('qaApproved', function(q) {
+  addQuestion(q, true);
+  showSpotlight(q);
+});
+
+socket.on('lobby:update', function(players) {
+  updateCount(Array.isArray(players) ? players.length : players);
+});
+socket.on('qa:count', function(data) {
+  updateCount(data.count);
+});
+
+socket.on('qaroom:closed', function() {
+  document.getElementById('sc-title').textContent += ' — Sesiune închisă';
+});
+
+function updateCount(n) {
+  participantCount = n;
+  document.getElementById('sc-count').textContent = n;
+}
+
+function escHtml(s) {
+  var d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function addQuestion(q, isNew) {
+  var empty = document.getElementById('sc-empty');
+  if (empty) empty.style.display = 'none';
+  approved.push(q);
+
+  var feed = document.getElementById('sc-feed');
+  var card = document.createElement('div');
+  card.className = 'q-card' + (isNew ? ' new-highlight' : '');
+
+  var d2   = new Date(q.ts);
+  var time = d2.getHours() + ':' + (d2.getMinutes()<10?'0':'') + d2.getMinutes();
+
+  card.innerHTML =
+    '<div class="q-text">' + escHtml(q.text) + '</div>' +
+    '<div class="q-meta"><span class="q-meta-avatar">' + escHtml(q.avatar||'😀') + '</span>' +
+    escHtml(q.author||'Anonim') + ' &middot; ' + time + '</div>';
+
+  feed.appendChild(card);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function showSpotlight(q) {
+  var bar  = document.getElementById('sc-spotlight');
+  var text = document.getElementById('sc-spotlight-text');
+  text.textContent = q.text;
+  bar.classList.add('visible');
+  if (spotlightTimer) clearTimeout(spotlightTimer);
+  spotlightTimer = setTimeout(function() {
+    bar.classList.remove('visible');
+  }, 8000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,3135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz Host</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900;1000&family=Space+Grotesk:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{
+  --purple:#46178f;--purple2:#7b2fff;--green:#46D39A;--red:#e21b3c;
+  --blue:#1368ce;--yellow:#FFD700;--pink:#ff6b9d;
+  --bg:#08081a;--bg2:#0d0d20;--card:#14142a;--card2:#1c1c35;
+  --border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.16);
+  --muted:rgba(255,255,255,.5);--faint:rgba(255,255,255,.22)
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:#fff;min-height:100vh}
+button,input,select,textarea{font-family:'Nunito',sans-serif}
+.screen{display:none;min-height:100vh;flex-direction:column;align-items:center;justify-content:center}
+.screen.active{display:flex}
+.btn{border:none;border-radius:10px;padding:10px 20px;font-size:14px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .2s}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn-green{background:linear-gradient(135deg,#1fa870,var(--green));color:#08081a}
+.btn-red{background:linear-gradient(135deg,#a80d20,var(--red));color:#fff}
+.btn-ghost{background:rgba(255,255,255,.08);color:#fff;border:1px solid var(--border)}
+.btn-ghost:hover{background:rgba(255,255,255,.14)}
+.btn-purple{background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff}
+.btn-sm{padding:7px 14px;font-size:13px}
+
+/* ── LOGIN ── */
+.login-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:40px 32px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px;text-align:center}
+.login-card h1{font-size:2rem;font-weight:1000;letter-spacing:-1px}
+.login-input{background:rgba(255,255,255,.08);border:2px solid var(--border);border-radius:10px;padding:13px 16px;font-size:17px;font-weight:700;color:#fff;outline:none;width:100%;text-align:center;letter-spacing:3px}
+.login-input:focus{border-color:var(--green)}
+
+/* ── DASHBOARD ── */
+.dash-screen{background:var(--bg);padding:0;justify-content:flex-start;align-items:stretch}
+.topbar{display:flex;align-items:center;gap:12px;padding:14px 24px;background:rgba(0,0,0,.55);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);flex-shrink:0;position:sticky;top:0;z-index:50}
+.topbar-title{font-size:1.15rem;font-weight:900;flex:1}
+.dash-body{padding:28px 28px;max-width:1000px;width:100%;margin:0 auto;flex:1;overflow-y:auto}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:16px}
+.quiz-card{background:var(--card);border:1px solid var(--border);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;transition:transform .2s,box-shadow .2s,border-color .2s;border-left-width:4px}
+.quiz-card:hover{transform:translateY(-3px);box-shadow:0 12px 36px rgba(0,0,0,.5);border-color:var(--border2)}
+.quiz-card-name{font-size:1rem;font-weight:900;flex:1}
+.quiz-card-meta{font-size:12px;opacity:.45;font-weight:700}
+.quiz-card-actions{display:flex;gap:7px;flex-wrap:wrap}
+.new-quiz-card{background:rgba(255,255,255,.03);border:2px dashed rgba(255,255,255,.14);border-radius:20px;padding:32px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;transition:all .22s;color:rgba(255,255,255,.35);font-weight:800;min-height:160px;justify-content:center}
+.new-quiz-card:hover{border-color:var(--green);color:var(--green);background:rgba(70,211,154,.06);transform:translateY(-3px)}
+
+/* ── EDITOR ── */
+.editor-screen{background:#181C2A;justify-content:flex-start;align-items:stretch;padding:0;height:100vh;overflow:hidden}
+.editor-wrap{display:flex;height:100vh;overflow:hidden}
+.eq-sidebar{width:280px;background:rgba(0,0,0,.4);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.eq-sidebar-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.eq-quiz-name{background:transparent;border:none;color:#fff;font-size:15px;font-weight:900;outline:none;flex:1}
+.eq-quiz-name:focus{background:rgba(255,255,255,.06);border-radius:6px;padding:4px 6px}
+.eq-q-list{flex:1;overflow-y:auto;padding:10px}
+.eq-q-item{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:6px;cursor:pointer;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;transition:border .15s}
+.eq-q-item:hover,.eq-q-item.active{border-color:var(--green)}
+.eq-q-num{width:22px;height:22px;background:var(--purple);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0}
+.eq-q-text{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+.eq-q-del{opacity:0;font-size:16px;transition:opacity .15s;flex-shrink:0}
+.eq-q-item:hover .eq-q-del{opacity:.6}
+.eq-sidebar-footer{padding:12px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+.eq-main{flex:1;overflow:hidden;padding:0;display:flex;flex-direction:column;gap:0}
+.ep-section{display:flex;flex-direction:column;gap:8px}
+.ep-label{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;opacity:.6}
+.ep-textarea{background:rgba(255,255,255,.07);border:2px solid var(--border);border-radius:10px;padding:12px 14px;font-size:16px;font-weight:700;color:#fff;outline:none;resize:vertical;min-height:80px;width:100%}
+.ep-textarea:focus,.ep-input:focus{border-color:var(--green)}
+.ep-input{background:rgba(255,255,255,.07);border:2px solid var(--border);border-radius:10px;padding:11px 14px;font-size:15px;font-weight:700;color:#fff;outline:none;width:100%}
+.ep-select{background:rgba(255,255,255,.07);border:2px solid var(--border);border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;color:#fff;outline:none;width:100%}
+.ep-select option{background:#1e1e33}
+.type-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.type-btn{background:rgba(255,255,255,.06);border:2px solid var(--border);border-radius:10px;padding:10px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .2s;color:#fff}
+.type-btn:hover{border-color:rgba(255,255,255,.3)}.type-btn.active{border-color:var(--green);background:rgba(70,211,154,.12)}
+.type-btn-icon{font-size:20px}.type-btn-name{font-size:11px;font-weight:800}
+.ans-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ans-row input{flex:1;background:rgba(255,255,255,.07);border:2px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px;font-weight:700;color:#fff;outline:none}
+.ans-row input:focus{border-color:var(--green)}
+.ans-correct-btn{width:32px;height:32px;border-radius:8px;border:2px solid var(--border);background:transparent;cursor:pointer;font-size:16px;flex-shrink:0;transition:all .2s}
+.ans-correct-btn.on{background:var(--green);border-color:var(--green);color:#0f0f1a}
+.ans-del-btn{background:rgba(255,255,255,.06);border:none;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:16px;color:#fff;flex-shrink:0}
+.tf-choice{display:flex;gap:10px}
+.tf-choice button{flex:1;padding:16px;border:2px solid var(--border);border-radius:12px;color:#fff;font-size:15px;font-weight:900;cursor:pointer;transition:all .2s}
+.slider-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.order-items-list{display:flex;flex-direction:column;gap:6px}
+.order-item-row{display:flex;align-items:center;gap:8px}
+.order-item-row input{flex:1;background:rgba(255,255,255,.07);border:2px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px;font-weight:700;color:#fff;outline:none}
+.order-item-row input:focus{border-color:var(--green)}
+.unsaved-dot{width:8px;height:8px;background:var(--yellow);border-radius:50%;flex-shrink:0}
+
+/* ── TYPE ROW (pill selector) ── */
+.type-row{display:flex;gap:6px;flex-wrap:wrap}
+.type-pill{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:2px solid var(--border);border-radius:20px;padding:6px 13px;cursor:pointer;font-size:12px;font-weight:800;color:rgba(255,255,255,.65);white-space:nowrap;transition:all .2s;font-family:'Nunito',sans-serif}
+.type-pill:hover{border-color:rgba(255,255,255,.3);color:#fff;background:rgba(255,255,255,.1)}
+.type-pill.active{border-color:#46D39A;background:rgba(70,211,154,.15);color:#46D39A}
+/* ── ANSWER LETTER BADGE ── */
+.ans-letter{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0;color:#fff}
+/* ── TWO-COLUMN EDITOR GRID ── */
+.ep-two-col{display:grid;grid-template-columns:1fr 270px;gap:0;width:100%;flex:1;min-height:0;overflow:hidden}
+.ep-col-main{display:flex;flex-direction:column;gap:0;overflow-y:auto;padding:16px 14px 16px 20px;min-width:0}
+.ep-col-side{display:flex;flex-direction:column;background:rgba(0,0,0,.25);border-left:1px solid rgba(255,255,255,.07);overflow-y:auto;min-width:0}
+.ep-side-section{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.06)}
+.ep-side-label{font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.8px;opacity:.45;margin-bottom:6px}
+/* ── Big question textarea ── */
+.ep-q-big{font-size:19px!important;min-height:110px!important;border-radius:14px!important;line-height:1.55!important;resize:vertical!important;border:2px solid rgba(255,255,255,.1)!important;padding:16px!important}
+.ep-q-big:focus{border-color:#46D39A!important}
+/* ── Quick number input with chips ── */
+.ep-quick-input{display:flex;flex-direction:column;gap:6px}
+.ep-num-input{background:rgba(255,255,255,.07);border:2px solid var(--border);border-radius:10px;padding:9px 12px;font-size:17px;font-weight:900;color:#fff;outline:none;width:100%;font-family:'Nunito',sans-serif;box-sizing:border-box}
+.ep-num-input:focus{border-color:#46D39A}
+.ep-quick-chips{display:flex;gap:4px;flex-wrap:wrap}
+.ep-chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:7px;padding:3px 8px;font-size:11px;font-weight:800;color:rgba(255,255,255,.55);cursor:pointer;transition:all .15s;font-family:'Nunito',sans-serif}
+.ep-chip:hover{background:rgba(255,255,255,.12);color:#fff}
+.ep-chip.active{background:rgba(70,211,154,.15);border-color:#46D39A;color:#46D39A}
+/* ── Sidebar redesign ── */
+.eq-action-row{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.eq-action-row .btn{flex:1;justify-content:center;font-size:13px;padding:9px 8px}
+.eq-add-q-btn{width:100%;justify-content:center;font-size:13px;padding:10px}
+.eq-settings-panel{margin-top:6px;border-radius:10px;border:1px solid rgba(255,255,255,.08);overflow:hidden}
+.eq-settings-toggle{width:100%;background:rgba(255,255,255,.04);border:none;color:rgba(255,255,255,.6);font-size:12px;font-weight:800;padding:9px 12px;text-align:left;cursor:pointer;font-family:'Nunito',sans-serif;display:flex;align-items:center;justify-content:space-between}
+.eq-settings-toggle:hover{background:rgba(255,255,255,.08);color:#fff}
+.eq-settings-body{padding:10px 10px 6px;display:flex;flex-direction:column;gap:6px}
+/* ── Compact answer rows ── */
+.ep-answer-row{margin-bottom:0;border-radius:12px;padding:10px 12px}
+/* ── Empty state in eq-main ── */
+.eq-empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;opacity:.3;text-align:center;padding:40px}
+/* ── LOBBY ── */
+.lobby-screen{background:radial-gradient(ellipse at 30% 20%,#1a0538,#0a0820);justify-content:flex-start;padding:0;align-items:stretch}
+.lobby-top{display:flex;align-items:center;gap:12px;padding:12px 20px;background:rgba(0,0,0,.45);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.lobby-main{display:flex;flex:1;gap:0;overflow:hidden}
+.lobby-left{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;gap:20px}
+.pin-label{font-size:.75rem;font-weight:900;opacity:.5;letter-spacing:4px;text-transform:uppercase}
+.pin-big{font-size:clamp(3.5rem,8vw,6rem);font-weight:1000;letter-spacing:8px;line-height:1;
+  background:linear-gradient(135deg,#fff,rgba(255,255,255,.7));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.pin-url{font-size:.8rem;opacity:.35;font-weight:700}
+.lobby-right{width:340px;background:rgba(0,0,0,.25);backdrop-filter:blur(8px);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.lobby-players-header{padding:14px 18px;font-size:12px;font-weight:900;opacity:.5;text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.lobby-players-list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.lobby-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 14px;display:flex;align-items:center;gap:8px;animation:chipIn .35s cubic-bezier(.34,1.56,.64,1);font-size:13px;font-weight:800}
+@keyframes chipIn{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+
+/* ── GAME ── */
+.game-screen{background:linear-gradient(170deg,#0d0926,#0a1628);justify-content:flex-start;align-items:stretch;position:relative}
+.game-header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:rgba(0,0,0,.4);backdrop-filter:blur(10px);flex-shrink:0}
+.game-qnum{font-size:18px;font-weight:900;color:rgba(255,255,255,.8)}
+.progress-bar{height:4px;background:rgba(255,255,255,.08);flex-shrink:0}
+.progress-fill{height:100%;border-radius:0 3px 3px 0;transition:width .95s linear,background .3s}
+.big-question-card{margin:12px 18px;background:rgba(255,255,255,.07);backdrop-filter:blur(12px);border-radius:18px;padding:22px 26px;border:1px solid rgba(255,255,255,.1);flex-shrink:0}
+.big-question-card img{width:100%;max-height:150px;object-fit:cover;border-radius:12px;margin-bottom:12px}
+.big-q-text{font-size:clamp(18px,2.8vw,28px);font-weight:900;text-align:center;line-height:1.4}
+.host-ans-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 18px 12px;flex:1}
+.host-ans-btn{border:none;border-radius:14px;padding:16px 14px;display:flex;align-items:center;gap:12px;font-size:clamp(13px,1.8vw,16px);font-weight:800;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.35);position:relative;overflow:hidden;transition:opacity .4s}
+.host-ans-icon{font-size:18px;flex-shrink:0;opacity:.9}.host-ans-text{flex:1;text-align:left;line-height:1.3}
+.host-ans-check{position:absolute;right:12px;font-size:22px}
+.host-tf-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 18px 14px}
+.host-tf-btn{border:none;border-radius:16px;padding:26px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:22px;font-weight:900;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:opacity .4s}
+.host-slider-wrap{margin:0 18px 12px;background:rgba(255,255,255,.07);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.ans-count-bar{display:flex;align-items:center;gap:12px;margin:4px 18px 10px;background:rgba(255,255,255,.06);border-radius:12px;padding:10px 16px;border:1px solid var(--border)}
+.ans-count-num{font-size:20px;font-weight:900;color:var(--yellow);min-width:76px}
+.ans-count-bg{flex:1;background:rgba(255,255,255,.1);border-radius:4px;height:8px;overflow:hidden}
+.ans-count-fill{height:100%;background:linear-gradient(90deg,var(--green),#a64dff);border-radius:4px;width:0%;transition:width .4s}
+.dist-section{padding:0 18px 10px;display:flex;flex-direction:column;gap:6px}
+.dist-row{display:flex;align-items:center;gap:8px}
+.dist-icon{font-size:14px;width:22px;text-align:center;flex-shrink:0}
+.dist-label{font-size:12px;font-weight:800;width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+.dist-bar-bg{flex:1;background:rgba(255,255,255,.07);border-radius:8px;height:32px;position:relative;overflow:hidden}
+.dist-bar-fill{position:absolute;left:0;top:0;height:100%;width:0%;border-radius:8px;transition:width 1.1s cubic-bezier(.25,.46,.45,.94);display:flex;align-items:center;padding:0 10px}
+.dist-bar-fill.correct{box-shadow:0 0 14px rgba(70,211,154,.5)}
+.dist-pct{font-size:12px;font-weight:900;color:#fff}
+.dist-count{font-size:12px;font-weight:700;width:36px;text-align:right;flex-shrink:0;opacity:.65}
+.dist-check{font-size:15px;width:18px;flex-shrink:0}
+/* Reveal overlay */
+.reveal-overlay{position:absolute;bottom:0;left:0;right:0;background:rgba(10,10,25,.93);backdrop-filter:blur(10px);padding:18px 24px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;transform:translateY(100%);transition:transform .38s cubic-bezier(.22,1,.36,1);border-top:2px solid rgba(70,211,154,.3);z-index:10}
+.reveal-overlay.open{transform:translateY(0)}
+/* Auto-advance bar */
+.rv-progress-wrap{width:100%;max-width:340px;background:rgba(255,255,255,.1);border-radius:4px;height:5px;overflow:hidden;margin-top:2px}
+.rv-progress-fill{height:100%;background:var(--green);border-radius:4px;width:100%}
+.rv-hint{font-size:11px;opacity:.35;font-weight:600}
+
+/* ── LEADERBOARD ── */
+.lb-screen{background:radial-gradient(ellipse at 50% 0%,#1a0538,#08081a);justify-content:flex-start;align-items:stretch;padding:0}
+.lb-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:rgba(0,0,0,.45);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);flex-shrink:0;gap:10px;flex-wrap:wrap}
+.lb-body{flex:1;overflow-y:auto;padding:14px 20px;max-width:720px;width:100%;margin:0 auto}
+.lb-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;margin-bottom:8px;font-weight:700;font-size:14px;animation:slideIn .4s ease both;border:1px solid transparent}
+@keyframes slideIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:translateX(0)}}
+
+/* ── Pulse animation for reveal btn ── */
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+
+.lb-rank{min-width:30px;font-size:1rem;text-align:center}
+.lb-chg-up{color:var(--green);font-size:11px;font-weight:900;min-width:26px;text-align:right}
+.lb-chg-dn{color:var(--red);font-size:11px;font-weight:900;min-width:26px;text-align:right}
+.lb-chg-eq{color:rgba(255,255,255,.3);font-size:11px;min-width:26px;text-align:right}
+.lb-score{font-size:15px;font-weight:900;color:#FFD700;min-width:76px;text-align:right}
+
+/* ── PODIUM ── */
+.podium-screen{background:linear-gradient(160deg,#0d0d1f,#1a0538);justify-content:flex-start;align-items:center;padding:0 0 20px;overflow-y:auto}
+.podium-stage{display:flex;align-items:flex-end;justify-content:center;width:100%;max-width:680px;padding:0 12px;margin-top:8px}
+.pod-slot{display:flex;flex-direction:column;align-items:center;flex:1;max-width:210px;opacity:0}
+.pod-slot.show{animation:podPop .7s cubic-bezier(.34,1.56,.64,1) forwards}
+.pod-card{background:rgba(255,255,255,.07);backdrop-filter:blur(10px);border-radius:14px 14px 0 0;padding:13px 8px 10px;text-align:center;width:100%;border:2px solid transparent;border-bottom:none}
+.pod-medal{font-size:2.2rem;line-height:1}.pod-name{font-size:.85rem;font-weight:900;margin:3px 0 2px;word-break:break-word}
+.pod-pts{font-size:.75rem;font-weight:700}.pod-block{width:100%;display:flex;align-items:center;justify-content:center}
+.place-1 .pod-block{height:110px;background:linear-gradient(180deg,#ffd700,#b8860b)}
+.place-2 .pod-block{height:75px;background:linear-gradient(180deg,#c0c0c0,#808080)}
+.place-3 .pod-block{height:55px;background:linear-gradient(180deg,#cd7f32,#8b4513)}
+@keyframes podPop{0%{opacity:0;transform:scale(.3) translateY(80px)}70%{transform:scale(1.06) translateY(-6px)}100%{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes glow1{0%,100%{box-shadow:0 0 24px rgba(255,215,0,.4)}50%{box-shadow:0 0 60px rgba(255,215,0,.7)}}
+.place-1.show .pod-card{animation:podPop .7s cubic-bezier(.34,1.56,.64,1) forwards,glow1 2s ease-in-out infinite .7s}
+.pod-full-lb{width:100%;max-width:500px;padding:12px 18px 0}
+canvas#confetti-cv{position:fixed;inset:0;pointer-events:none;z-index:999}
+
+@keyframes pop{0%{transform:scale(.55);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.hidden{display:none!important}
+
+@keyframes slideInRight { from { transform:translateX(100%) } to { transform:translateX(0) } }
+@keyframes cPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+
+
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVE / MOBILE UI IMPROVEMENTS
+═══════════════════════════════════════════════════════ */
+
+/* ── Google font ── */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900;1000&display=swap');
+body { font-family: 'Nunito', sans-serif; }
+
+/* ── Topbar ── */
+.topbar { padding: 12px 20px; gap: 10px; }
+.topbar-title { font-size: 1.1rem; }
+.btn-topbar-new {
+  background: linear-gradient(135deg, #46178f, #7b2fff);
+  color: #fff; border: none; border-radius: 10px;
+  padding: 9px 16px; font-weight: 900; font-size: 14px;
+  cursor: pointer; white-space: nowrap; transition: all .2s;
+  font-family: 'Nunito', sans-serif;
+}
+.btn-topbar-new:hover { filter: brightness(1.15); }
+
+/* ── Dashboard grid ── */
+.dash-body { padding: 20px 24px; flex: 1; overflow-y: auto; }
+.dash-section-label {
+  font-size: 11px; font-weight: 800; opacity: .4;
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 14px;
+}
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+/* ── Quiz card redesign ── */
+.quiz-card {
+  border-radius: 18px; padding: 0; overflow: hidden;
+  gap: 0; cursor: default; transition: transform .2s, box-shadow .2s;
+}
+.quiz-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.quiz-card-header {
+  height: 72px; display: flex; align-items: center;
+  padding: 0 18px; font-size: 2rem;
+}
+.quiz-card-body { padding: 14px 18px 16px; }
+.quiz-card-name { font-size: 1rem; font-weight: 900; margin-bottom: 4px; }
+.quiz-card-meta { font-size: 12px; opacity: .45; font-weight: 700; margin-bottom: 14px; }
+.quiz-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.quiz-card-actions .btn { flex: 1; min-width: 70px; justify-content: center; }
+
+/* ── New quiz card ── */
+.new-quiz-card {
+  border-radius: 18px; border: 2px dashed rgba(255,255,255,.15);
+  min-height: 150px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px;
+  cursor: pointer; transition: all .2s; color: rgba(255,255,255,.4);
+  font-weight: 800; background: rgba(255,255,255,.03);
+}
+.new-quiz-card:hover {
+  border-color: #46D39A; color: #46D39A;
+  background: rgba(70,211,154,.06);
+  transform: translateY(-2px);
+}
+
+/* ── Empty state ── */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 80px 20px; gap: 12px; text-align: center;
+}
+.empty-state-icon { font-size: 4rem; }
+.empty-state-title { font-size: 1.3rem; font-weight: 900; }
+.empty-state-sub { font-size: 14px; opacity: .4; font-weight: 700; max-width: 260px; line-height: 1.6; }
+
+/* ── Editor: mobile tabs ── */
+.editor-mobile-tabs {
+  display: none; background: rgba(0,0,0,.4);
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.editor-mobile-tabs button {
+  flex: 1; padding: 13px; background: none; border: none;
+  color: rgba(255,255,255,.45); font-weight: 800; font-size: 14px;
+  cursor: pointer; font-family: 'Nunito', sans-serif; transition: all .2s;
+  border-bottom: 3px solid transparent;
+}
+.editor-mobile-tabs button.active {
+  color: #fff; border-bottom-color: #46D39A;
+}
+
+/* ── Type grid improvement ── */
+.type-grid { grid-template-columns: repeat(3,1fr); gap: 10px; }
+.type-btn {
+  border-radius: 14px; padding: 12px 8px; gap: 6px;
+  min-height: 70px; transition: all .2s;
+}
+.type-btn.active { border-color: #46D39A; background: rgba(70,211,154,.12); }
+.type-btn-icon { font-size: 1.5rem; }
+.type-btn-name { font-size: 11px; font-weight: 800; }
+
+/* ── Answer inputs ── */
+.ep-answer-row {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(255,255,255,.05); border: 2px solid var(--border);
+  border-radius: 14px; padding: 12px 14px; transition: border .2s;
+}
+.ep-answer-row:focus-within { border-color: rgba(255,255,255,.25); }
+.ep-answer-row.correct { border-color: #46D39A; background: rgba(70,211,154,.08); }
+.ep-answer-color { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; }
+.ep-answer-check { width: 20px; height: 20px; cursor: pointer; flex-shrink: 0; accent-color: #46D39A; }
+.ep-answer-input {
+  flex: 1; background: none; border: none; color: #fff; font-size: 15px;
+  font-weight: 700; outline: none; font-family: 'Nunito', sans-serif;
+  min-width: 0;
+}
+.ep-answer-input::placeholder { opacity: .3; }
+
+/* ── Question list item ── */
+.eq-q-item {
+  border-radius: 10px; padding: 10px 12px; margin: 3px 8px;
+  gap: 8px; transition: background .15s; min-height: 52px;
+}
+.eq-q-item.active { background: rgba(70,211,154,.12); }
+.eq-q-num {
+  min-width: 26px; height: 26px; border-radius: 8px;
+  background: rgba(255,255,255,.1); font-size: 12px; font-weight: 900;
+  display: flex; align-items: center; justify-content: center;
+}
+.eq-q-item.active .eq-q-num { background: #46D39A; color: #0d0d1f; }
+.eq-q-text { font-size: 13px; font-weight: 700; opacity: .8; flex: 1; 
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+
+/* ── Floating action button (mobile) ── */
+.fab-add-question {
+  display: none; position: fixed; bottom: 24px; right: 20px; z-index: 99;
+  width: 56px; height: 56px; border-radius: 50%;
+  background: linear-gradient(135deg, #46D39A, #2ecc71);
+  border: none; color: #0d0d1f; font-size: 28px; font-weight: 900;
+  cursor: pointer; box-shadow: 0 6px 20px rgba(70,211,154,.4);
+  transition: transform .2s; align-items: center; justify-content: center;
+}
+.fab-add-question:hover { transform: scale(1.1); }
+
+/* ── Editor sidebar footer mobile ── */
+.eq-sidebar-save-row {
+  display: flex; gap: 8px; padding: 10px 12px;
+  border-top: 1px solid var(--border); flex-shrink: 0;
+}
+.eq-sidebar-save-row button { flex: 1; }
+
+/* ═══ MEDIA QUERIES ═══════════════════════════════════ */
+@media (max-width: 768px) {
+  /* Topbar mobile */
+  .topbar { padding: 10px 14px; gap: 8px; }
+  .topbar-title { font-size: .95rem; }
+
+  /* Dashboard body */
+  .dash-body { padding: 14px 14px; }
+  .dash-grid { grid-template-columns: 1fr; gap: 12px; }
+  .quiz-card-actions { gap: 6px; }
+
+  /* Editor: tabs instead of side-by-side */
+  .editor-mobile-tabs { display: flex; }
+  .editor-wrap { flex-direction: column; }
+  .eq-sidebar {
+    width: 100%; border-right: none; border-bottom: 1px solid var(--border);
+    max-height: 40vh; display: none; flex-direction: column;
+  }
+  .eq-sidebar.mob-visible { display: flex; }
+  .eq-main { display: none; }
+  .eq-main.mob-visible { display: flex; }
+  .fab-add-question { display: flex; }
+  /* Two-col stacks on mobile */
+  .ep-two-col { grid-template-columns: 1fr; overflow-y: auto; }
+  .ep-col-side { border-left: none; border-top: 1px solid rgba(255,255,255,.07); }
+  .ep-col-main { padding: 12px; }
+
+  /* Type grid mobile */
+  .type-grid { grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .type-btn { min-height: 60px; padding: 8px 4px; }
+  .type-btn-name { font-size: 10px; }
+
+  /* Editor header mobile */
+  .eq-sidebar-header { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .eq-quiz-name { font-size: 14px; }
+
+  /* row2 stacks on mobile */
+  .row2 { flex-direction: column !important; }
+}
+
+@media (max-width: 480px) {
+  .dash-grid { grid-template-columns: 1fr; }
+  .topbar { padding: 8px 12px; }
+  .topbar-title { font-size: .9rem; }
+}
+
+
+/* ════════════════════════════════════════════════════
+   DESKTOP UI REDESIGN
+════════════════════════════════════════════════════ */
+
+/* ── Editor sidebar — wider, cleaner ── */
+.eq-sidebar {
+  width: 300px;
+  background: rgba(0,0,0,.5);
+  backdrop-filter: blur(10px);
+}
+.eq-sidebar-header {
+  padding: 16px;
+  gap: 10px;
+  background: rgba(255,255,255,.03);
+}
+.eq-quiz-name {
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  background: rgba(255,255,255,.06) !important;
+  border: 2px solid rgba(255,255,255,.1) !important;
+  border-radius: 10px !important;
+  padding: 8px 12px !important;
+  color: #fff !important;
+  flex: 1;
+  transition: border .2s !important;
+}
+.eq-quiz-name:focus {
+  border-color: #46D39A !important;
+  outline: none;
+}
+
+/* ── Question list items ── */
+.eq-q-item {
+  margin: 3px 10px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  transition: all .15s;
+}
+.eq-q-item:hover { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.1); }
+.eq-q-item.active { background: rgba(70,211,154,.1); border-color: rgba(70,211,154,.3); }
+
+/* ── Sidebar footer save row ── */
+.eq-sidebar-footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ── Main editor area ── */
+.eq-main {
+  padding: 28px 32px;
+  gap: 20px;
+  background: rgba(255,255,255,.01);
+}
+
+/* ── Section cards ── */
+.ep-section {
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 16px;
+  padding: 16px 18px;
+  gap: 10px;
+}
+.ep-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .8px;
+  opacity: .5;
+  margin-bottom: 2px;
+}
+
+/* ── Type grid ── */
+.type-grid {
+  grid-template-columns: repeat(6, 1fr) !important;
+  gap: 8px;
+}
+.type-btn {
+  min-height: 64px;
+  border-radius: 12px;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  transition: all .2s;
+  padding: 10px 6px;
+}
+.type-btn:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.25); transform: translateY(-1px); }
+.type-btn.active { background: rgba(70,211,154,.15); border-color: #46D39A; }
+.type-btn-icon { font-size: 1.4rem; line-height: 1; }
+.type-btn-name { font-size: 11px; font-weight: 800; opacity: .8; text-align: center; }
+
+/* ── Textarea ── */
+.ep-textarea {
+  background: rgba(255,255,255,.06) !important;
+  border: 2px solid rgba(255,255,255,.1) !important;
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  line-height: 1.6 !important;
+  color: #fff !important;
+  resize: vertical;
+  min-height: 80px;
+  width: 100%;
+  font-family: 'Nunito', sans-serif !important;
+  transition: border .2s !important;
+}
+.ep-textarea:focus { border-color: #46D39A !important; outline: none; }
+
+/* ── Inputs ── */
+.ep-input {
+  background: rgba(255,255,255,.06) !important;
+  border: 2px solid rgba(255,255,255,.1) !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #fff !important;
+  width: 100%;
+  font-family: 'Nunito', sans-serif !important;
+  transition: border .2s !important;
+}
+.ep-input:focus { border-color: #46D39A !important; outline: none; }
+
+/* ── Select ── */
+.ep-select {
+  background: rgba(255,255,255,.06) !important;
+  border: 2px solid rgba(255,255,255,.1) !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  color: #fff !important;
+  width: 100%;
+  font-family: 'Nunito', sans-serif !important;
+  cursor: pointer;
+}
+
+/* ── Answer rows (single/multi) ── */
+.ans-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255,255,255,.05);
+  border: 2px solid rgba(255,255,255,.08);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  transition: border .2s;
+}
+.ans-row:focus-within { border-color: rgba(255,255,255,.2); }
+.ans-row input {
+  flex: 1;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  outline: none;
+  font-family: 'Nunito', sans-serif;
+  min-width: 0;
+}
+.ans-row input::placeholder { opacity: .35; }
+.ans-correct-btn {
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.2);
+  background: none; color: rgba(255,255,255,.4);
+  font-size: 14px; cursor: pointer; transition: all .2s;
+  flex-shrink: 0;
+}
+.ans-correct-btn.on {
+  background: #46D39A; border-color: #46D39A;
+  color: #0d0d1f; font-weight: 900;
+}
+.ans-del-btn {
+  width: 28px; height: 28px; border-radius: 8px;
+  border: none; background: rgba(255,255,255,.06);
+  color: rgba(255,255,255,.4); font-size: 13px;
+  cursor: pointer; flex-shrink: 0; transition: all .2s;
+}
+.ans-del-btn:hover { background: rgba(226,27,60,.2); color: #ff6b7a; }
+
+/* ── row2 (time+points) ── */
+.row2 { display: flex; gap: 14px; }
+.row2 .ep-section { flex: 1; }
+
+/* ── Topbar improvements ── */
+.topbar {
+  background: rgba(0,0,0,.5);
+  backdrop-filter: blur(10px);
+  padding: 14px 28px;
+}
+.topbar-title { font-size: 1.15rem; font-weight: 900; }
+
+/* ── Quiz grid on desktop ── */
+@media (min-width: 769px) {
+  .dash-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .eq-main { max-width: 820px; }
+  /* type grid 6 cols on desktop */
+  .type-grid { grid-template-columns: repeat(6, 1fr) !important; }
+}
+
+/* ── Mobile overrides (keep phone layout) ── */
+@media (max-width: 768px) {
+  .ep-section { padding: 12px 14px; border-radius: 12px; }
+  .eq-main { padding: 14px 14px; gap: 12px; }
+  .type-grid { grid-template-columns: repeat(3, 1fr) !important; }
+  .row2 { flex-direction: column; gap: 10px; }
+}
+
+
+/* ════ COMPACT + MOBILE FIX ════════════════════════════ */
+
+/* ── Desktop: compact answer rows ── */
+.ans-row {
+  padding: 8px 10px !important;
+  margin-bottom: 5px !important;
+  border-radius: 10px !important;
+}
+.ans-row input { font-size: 13px !important; }
+.ans-correct-btn { width: 28px !important; height: 28px !important; font-size: 12px !important; }
+.ans-del-btn { width: 24px !important; height: 24px !important; font-size: 11px !important; }
+
+/* ── Desktop: compact sections ── */
+.ep-section {
+  padding: 12px 14px !important;
+  gap: 8px !important;
+  border-radius: 12px !important;
+}
+.eq-main { gap: 10px !important; padding: 20px 24px !important; }
+
+/* ── Desktop: textarea smaller default ── */
+.ep-textarea { min-height: 60px !important; font-size: 14px !important; }
+
+/* ── Question list items — compact, actions hidden by default ── */
+.eq-q-item {
+  padding: 8px 10px !important;
+  min-height: 42px !important;
+  position: relative;
+}
+.eq-q-num {
+  min-width: 24px !important; height: 24px !important;
+  font-size: 11px !important; border-radius: 6px !important;
+}
+.eq-q-text {
+  flex: 1 !important;
+  font-size: 12px !important;
+  max-width: none !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Hide action buttons, show on hover/active ── */
+.eq-q-del {
+  opacity: 0 !important;
+  transition: opacity .15s !important;
+  width: 22px !important; height: 22px !important;
+  font-size: 11px !important; border-radius: 6px !important;
+  padding: 0 !important; flex-shrink: 0 !important;
+}
+.eq-q-item:hover .eq-q-del,
+.eq-q-item.active .eq-q-del { opacity: 1 !important; }
+
+/* ── Mobile: full width sidebar, better question items ── */
+@media (max-width: 768px) {
+  /* Sidebar fills width */
+  .eq-sidebar { width: 100% !important; max-height: 100% !important; flex: 1 !important; }
+
+  /* Question items: show only delete icon, rest hidden */
+  .eq-q-del { opacity: 0 !important; width: 0 !important; padding: 0 !important; 
+               overflow: hidden !important; margin: 0 !important; }
+  .eq-q-item.active .eq-q-del:last-child { 
+    opacity: 1 !important; width: 26px !important;
+    background: rgba(226,27,60,.2) !important; color: #ff6b7a !important;
+  }
+  /* Show all buttons only for active item */
+  .eq-q-item.active .eq-q-del { 
+    opacity: 1 !important; width: 26px !important;
+  }
+  .eq-q-item { padding: 10px 12px !important; min-height: 46px !important; }
+  .eq-q-text { font-size: 13px !important; }
+
+  /* Editor main fills height */
+  .eq-main { 
+    padding: 12px !important; 
+    flex: 1 !important; 
+    overflow-y: auto !important;
+    height: calc(100vh - 120px) !important;
+  }
+
+  /* Mobile tabs full width */
+  .editor-screen.active { height: 100vh !important; overflow: hidden !important; }
+  .editor-wrap { flex: 1 !important; overflow: hidden !important; height: calc(100vh - 48px) !important; }
+
+  /* Compact sections on mobile */
+  .ep-section { padding: 10px 12px !important; }
+  .eq-main { gap: 8px !important; }
+
+  /* Type grid compact on mobile */
+  .type-btn { min-height: 54px !important; padding: 6px 4px !important; }
+  .type-btn-icon { font-size: 1.2rem !important; }
+  .type-btn-name { font-size: 10px !important; }
+
+  /* Sidebar header fix */
+  .eq-sidebar-header { 
+    display: flex !important; 
+    align-items: center !important; 
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    flex-shrink: 0 !important;
+  }
+  .eq-quiz-name { 
+    font-size: 15px !important; 
+    padding: 8px 10px !important;
+    min-width: 0 !important;
+    flex: 1 !important;
+  }
+
+  /* Q list scrollable */
+  .eq-q-list { 
+    flex: 1 !important; 
+    overflow-y: auto !important; 
+    padding-bottom: 8px !important;
+  }
+
+  /* Footer compact on mobile */
+  .eq-sidebar-footer { padding: 8px 10px !important; gap: 5px !important; }
+  .eq-sidebar-footer .btn { font-size: 13px !important; padding: 10px 8px !important; }
+}
+
+/* ── Mobile tab bar style ── */
+.editor-mobile-tabs { flex-shrink: 0 !important; }
+.editor-mobile-tabs button { 
+  font-family: 'Nunito', sans-serif !important;
+  font-size: 14px !important; font-weight: 800 !important;
+  padding: 12px !important;
+}
+
+
+/* ════ MOBILE LAYOUT FIX ════════════════════════════════ */
+@media (max-width: 768px) {
+  /* Prevent horizontal overflow */
+  html, body { overflow-x: hidden !important; width: 100% !important; }
+  .screen { width: 100vw !important; max-width: 100vw !important; overflow-x: hidden !important; }
+
+  /* Editor screen full height — only when active */
+  .editor-screen.active {
+    display: flex !important; flex-direction: column !important;
+    height: 100vh !important; overflow: hidden !important;
+  }
+  .editor-wrap { 
+    flex: 1 !important; overflow: hidden !important; 
+    height: 0 !important; /* force flex sizing */
+  }
+
+  /* Sidebar takes full width, proper flex column */
+  .eq-sidebar { 
+    width: 100% !important; max-width: 100vw !important;
+    flex: 1 !important; display: none; flex-direction: column !important;
+    overflow: hidden !important; max-height: none !important;
+  }
+  .eq-sidebar.mob-visible { display: flex !important; }
+
+  /* Q list scrollable */
+  .eq-q-list { 
+    flex: 1 !important; overflow-y: auto !important; 
+    -webkit-overflow-scrolling: touch !important;
+    padding: 4px 0 8px !important;
+  }
+
+  /* Question items full width */
+  .eq-q-item { 
+    margin: 2px 8px !important; 
+    width: calc(100% - 16px) !important;
+    gap: 8px !important;
+  }
+  .eq-q-text { 
+    flex: 1 !important; min-width: 0 !important; 
+    max-width: none !important;
+  }
+
+  /* Main edit panel full width */
+  .eq-main { 
+    display: none; flex: 1 !important; overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 12px !important; gap: 8px !important;
+    width: 100% !important; max-width: 100vw !important;
+  }
+  .eq-main.mob-visible { display: flex !important; flex-direction: column !important; }
+
+  /* Footer always at bottom */
+  .eq-sidebar-footer { 
+    flex-shrink: 0 !important; 
+    padding: 8px 10px !important;
+    background: rgba(0,0,0,.5) !important;
+  }
+
+  /* FAB: move to LEFT so it doesn't overlap add question btn */
+  .fab-add-question {
+    left: 20px !important; right: auto !important;
+    bottom: 80px !important;
+    display: none !important; /* hidden when on questions tab */
+  }
+
+  /* Sidebar header compact */
+  .eq-sidebar-header { 
+    flex-shrink: 0 !important; padding: 10px 10px !important;
+    gap: 6px !important;
+  }
+  .eq-quiz-name { flex: 1 !important; min-width: 0 !important; }
+
+  /* Topbar mobile compact */  
+  .topbar { padding: 10px 12px !important; }
+}
+
+
+/* ── TOPBAR TABS ── */
+.dash-tab{background:none;border:none;color:rgba(255,255,255,.45);font-family:'Nunito',sans-serif;font-size:14px;font-weight:800;padding:8px 14px;border-radius:8px;cursor:pointer;transition:all .18s;white-space:nowrap}
+.dash-tab:hover{color:#fff;background:rgba(255,255,255,.07)}
+.active-tab{color:#fff !important;background:rgba(255,255,255,.1) !important}
+
+/* ── Legacy editor classes kept for compatibility ── */
+.ep-editor-topbar{display:none}
+.ep-two-col{display:contents}
+.ep-col-main,.ep-col-side{display:contents}
+.ep-section-hdr{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;opacity:.35;margin-bottom:8px;display:flex;align-items:center;gap:6px;font-family:'Space Grotesk',sans-serif}
+.ep-section-hdr span{font-size:10px;font-weight:600;opacity:.6;text-transform:none;letter-spacing:0}
+.ep-quick-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+/* ── Answer rows (kept for non-card types) ── */
+.ep-ans-row{display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;margin-bottom:8px;border:2px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);transition:border .15s}
+.ep-ans-row:focus-within{border-color:rgba(255,255,255,.2)}
+.ep-ans-row.is-correct{border-color:hsl(265,80%,58%);background:rgba(138,75,240,.08)}
+.ep-ans-letter{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex-shrink:0;color:#fff}
+.ep-ans-input{flex:1;background:none;border:none;color:#fff;font-size:14px;font-weight:600;outline:none;font-family:'Inter',sans-serif;min-width:0}
+.ep-ans-input::placeholder{opacity:.28}
+.ep-ans-check{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.2);background:none;color:rgba(255,255,255,.35);font-size:13px;cursor:pointer;flex-shrink:0;transition:all .18s;font-family:'Nunito',sans-serif;display:flex;align-items:center;justify-content:center}
+.ep-ans-check.on{background:hsl(265,80%,58%);border-color:hsl(265,80%,58%);color:#fff;font-weight:900}
+.ep-ans-del{width:26px;height:26px;border-radius:8px;border:none;background:transparent;color:rgba(255,255,255,.3);font-size:16px;cursor:pointer;flex-shrink:0;transition:all .18s;display:flex;align-items:center;justify-content:center}
+.ep-ans-del:hover{background:rgba(229,57,53,.2);color:#EF5350}
+/* Shuffle toggles */
+.ep-shuffle-row{display:flex;flex-direction:column;gap:8px}
+.ep-shuffle-item{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px;cursor:pointer;transition:all .18s}
+.ep-shuffle-item:hover{background:rgba(255,255,255,.08)}
+.ep-shuffle-item.on{background:rgba(138,75,240,.08);border-color:rgba(138,75,240,.25)}
+.ep-shuffle-toggle{width:34px;height:18px;border-radius:9px;background:rgba(255,255,255,.15);position:relative;flex-shrink:0;transition:background .2s}
+.ep-shuffle-toggle::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .2s}
+.ep-shuffle-item.on .ep-shuffle-toggle{background:hsl(265,80%,60%)}
+.ep-shuffle-item.on .ep-shuffle-toggle::after{left:18px}
+.ep-qchip{
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  border-radius:8px;padding:4px 10px;font-size:11px;font-weight:800;
+  color:rgba(255,255,255,.5);cursor:pointer;transition:all .15s;
+  font-family:'Nunito',sans-serif;
+}
+.ep-qchip:hover{background:rgba(255,255,255,.12);color:#fff}
+.ep-qchip.active{background:rgba(70,211,154,.15);border-color:#46D39A;color:#46D39A}
+
+/* ── TOPBAR MOBILE ── */
+@media(max-width:620px){
+  .topbar{flex-wrap:wrap;padding:10px 12px 0 !important;gap:0 !important;align-items:center}
+  .topbar>a{order:0;padding-bottom:10px}
+  #topbar-user-wrap{order:1;margin-left:auto;padding-bottom:10px}
+  #topbar-tabs{
+    order:2;flex:none !important;width:calc(100% + 24px);margin:0 -12px;
+    padding:0 4px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+    border-top:1px solid rgba(255,255,255,.07);
+    justify-content:flex-start !important;
+    scrollbar-width:none;
+  }
+  #topbar-tabs::-webkit-scrollbar{display:none}
+  .dash-tab{font-size:13px !important;padding:10px 12px !important;border-radius:0 !important;border-bottom:3px solid transparent}
+  .active-tab{background:none !important;border-bottom-color:#46D39A !important;color:#fff !important}
+}
+/* ── USER MENU — premium redesign ── */
+#user-menu{
+  background:#13132b !important;
+  border:1px solid rgba(255,255,255,.1) !important;
+  border-radius:18px !important;
+  padding:6px !important;
+  min-width:260px !important;
+  box-shadow:0 20px 60px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.04) !important;
+}
+.menu-item-link{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:10px;
+  color:rgba(255,255,255,.85);text-decoration:none;
+  font-weight:700;font-size:13px;
+  transition:all .15s;cursor:pointer;
+  letter-spacing:.01em;
+}
+.menu-item-link:hover{background:rgba(255,255,255,.07);color:#fff}
+.menu-item-link .menu-icon{
+  width:30px;height:30px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;flex-shrink:0;
+  background:rgba(255,255,255,.06);
+}
+.menu-item-link:hover .menu-icon{background:rgba(255,255,255,.12)}
+.menu-divider{height:1px;background:rgba(255,255,255,.07);margin:4px 0}
+/* Topbar chip — premium */
+#topbar-chip{
+  background:rgba(255,255,255,.07) !important;
+  border:1px solid rgba(255,255,255,.12) !important;
+  border-radius:12px !important;
+  padding:7px 12px !important;
+  transition:all .2s !important;
+}
+#topbar-chip:hover{background:rgba(255,255,255,.12) !important;border-color:rgba(255,255,255,.2) !important}
+/* ── CHANGE PW PANEL ── */
+#change-pw-panel{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);z-index:500;display:none;align-items:center;justify-content:center;padding:16px}
+#change-pw-panel.open{display:flex}
+#change-pw-box{background:#1a1a2e;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:28px;max-width:400px;width:100%}
+
+/* ════════════════════════════════════════════════════
+   EDITOR 2.0 — Kahoot-style dark (Space Grotesk + Inter)
+════════════════════════════════════════════════════ */
+#editor-screen{background:#181C2A;font-family:'Inter',sans-serif}
+/* ── Top bar ── */
+.ed-topbar{height:58px;display:flex;align-items:center;gap:8px;padding:0 16px;background:#1E2235;border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0;position:relative;z-index:5}
+.ed-back-btn{display:flex;align-items:center;gap:5px;background:none;border:none;color:rgba(255,255,255,.45);font-size:18px;cursor:pointer;padding:4px 6px;border-radius:8px;transition:all .15s;flex-shrink:0;font-family:'Inter',sans-serif}
+.ed-back-btn:hover{background:rgba(255,255,255,.07);color:#fff}
+.ed-logo-chip{display:flex;align-items:center;gap:5px;padding:0 10px 0 2px;border-right:1px solid rgba(255,255,255,.08);flex-shrink:0}
+.ed-logo-icon{font-size:17px;filter:drop-shadow(0 0 6px rgba(167,100,255,.7))}
+.ed-logo-name{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;color:hsl(265,75%,72%);letter-spacing:-.01em}
+.ed-quiz-name{background:transparent;border:none;outline:none;font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:600;color:#fff;min-width:60px;max-width:280px;padding:4px 6px;border-bottom:2px solid transparent;transition:border-color .15s;flex-shrink:1}
+.ed-quiz-name:focus{border-bottom-color:hsl(265,80%,62%)}
+.ed-quiz-name::placeholder{color:rgba(255,255,255,.2)}
+.ed-toggle-btn{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.09);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;color:rgba(255,255,255,.55);cursor:pointer;font-family:'Inter',sans-serif;white-space:nowrap;flex-shrink:0;transition:all .15s}
+.ed-toggle-btn:hover{background:rgba(255,255,255,.1);color:rgba(255,255,255,.85);border-color:rgba(255,255,255,.18)}
+.ed-toggle-btn.on{background:rgba(138,75,240,.18);border-color:hsl(265,78%,55%);color:hsl(265,78%,78%)}
+.ed-toggle-lbl{font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.1)}
+.ed-sep{width:1px;height:20px;background:rgba(255,255,255,.09);flex-shrink:0}
+.ed-save-btn{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.11);border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;color:rgba(255,255,255,.7);cursor:pointer;transition:all .15s;font-family:'Inter',sans-serif;white-space:nowrap;flex-shrink:0}
+.ed-save-btn:hover{background:rgba(255,255,255,.13);color:#fff}
+.ed-launch-btn{display:flex;align-items:center;gap:6px;background:linear-gradient(135deg,#1fa870,#46D39A);border:none;border-radius:9px;padding:8px 18px;font-size:13px;font-weight:800;color:#0f1117;cursor:pointer;transition:all .2s;font-family:'Space Grotesk',sans-serif;flex-shrink:0;white-space:nowrap}
+.ed-launch-btn:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 4px 18px rgba(70,211,154,.35)}
+/* ── 3-col layout ── */
+.ed-3col{display:flex;flex:1;overflow:hidden;min-height:0}
+/* ── Left sidebar ── */
+.ed-sidebar{width:220px;background:#1E2235;border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;flex-shrink:0}
+.ed-sidebar-header{padding:14px 16px 8px;font-family:'Space Grotesk',sans-serif;font-size:10px;font-weight:700;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.1em;flex-shrink:0}
+.ed-q-list{flex:1;overflow-y:auto;padding:0 6px 6px}
+.ed-q-list::-webkit-scrollbar{width:3px}
+.ed-q-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px}
+.ed-q-item{border-left:3px solid transparent;border-radius:0 8px 8px 0;padding:9px 8px 8px 10px;cursor:pointer;transition:all .15s;position:relative;background:transparent;margin-bottom:1px;display:flex;flex-direction:column;gap:2px}
+.ed-q-item:hover{background:rgba(255,255,255,.04)}
+.ed-q-item.active{background:rgba(138,75,240,.1);border-left-color:hsl(265,80%,60%)}
+.ed-q-header-row{display:flex;align-items:center;gap:7px}
+.ed-q-num{min-width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;color:rgba(255,255,255,.55);font-family:'Inter',sans-serif;transition:all .15s}
+.ed-q-item.active .ed-q-num{background:hsl(265,80%,60%);color:#fff}
+.ed-q-body{flex:1;min-width:0}
+.ed-q-title{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.78);font-family:'Inter',sans-serif}
+.ed-q-type{font-size:10px;color:rgba(255,255,255,.28);font-weight:500;font-family:'Inter',sans-serif;margin-left:29px;margin-top:1px}
+.ed-q-strip{display:flex;gap:3px;height:3px;margin:6px 0 0 29px;border-radius:2px;overflow:hidden}
+.ed-q-strip-seg{height:3px;flex:1;border-radius:2px}
+.ed-q-actions{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:flex;gap:2px;opacity:0;transition:opacity .1s}
+.ed-q-item:hover .ed-q-actions{opacity:1}
+.ed-q-btn{width:22px;height:22px;border:none;border-radius:6px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);color:rgba(255,255,255,.55);transition:all .12s;font-family:'Nunito',sans-serif}
+.ed-q-btn:hover{background:rgba(255,255,255,.18);color:#fff}
+.ed-q-btn.red:hover{background:rgba(229,57,53,.25);color:#EF5350}
+.ed-sidebar-btm{padding:8px;border-top:1px solid rgba(255,255,255,.07);flex-shrink:0;display:flex;gap:4px}
+.ed-add-q-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:transparent;border:2px dashed rgba(255,255,255,.13);border-radius:8px;padding:10px;font-size:13px;font-weight:700;color:rgba(255,255,255,.35);cursor:pointer;transition:all .15s;font-family:'Inter',sans-serif}
+.ed-add-q-btn:hover{border-color:hsl(265,80%,60%);color:hsl(265,80%,75%);background:rgba(138,75,240,.06)}
+/* ── Center main ── */
+.ed-main{flex:1;overflow-y:auto;background:#181C2A;display:flex;flex-direction:column;align-items:center;padding:36px 40px;min-width:0}
+.ed-main::-webkit-scrollbar{width:4px}
+.ed-main::-webkit-scrollbar-thumb{background:rgba(255,255,255,.09);border-radius:4px}
+.ed-center-wrap{width:100%;max-width:700px}
+.eq-empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;opacity:.3;text-align:center;padding:40px}
+/* Question badge */
+.qe-badge{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.qe-q-label{background:hsl(265,80%,60%);color:#fff;font-size:11px;font-weight:800;padding:4px 14px;border-radius:20px;font-family:'Space Grotesk',sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.qe-type-label{font-size:13px;font-weight:500;color:rgba(255,255,255,.38);font-family:'Inter',sans-serif}
+/* Question textarea */
+.ep-q-big{background:transparent;border:none;outline:none;width:100%;font-size:26px;font-weight:700;color:rgba(255,255,255,.45);resize:none;line-height:1.4;font-family:'Space Grotesk',sans-serif;margin-bottom:28px;min-height:90px;transition:color .2s;display:block}
+.ep-q-big:focus{color:rgba(255,255,255,.92)}
+.ep-q-big::placeholder{color:rgba(255,255,255,.16)}
+/* Answer cards grid */
+.qe-ans-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qe-ans-card{border-radius:13px;padding:13px 14px;display:flex;align-items:center;gap:11px;border:2px solid transparent;cursor:text;transition:transform .18s,filter .18s;position:relative}
+.qe-ans-card:hover{transform:translateY(-2px);filter:brightness(1.09)}
+.qe-ans-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;flex-shrink:0;font-style:normal}
+.qe-ans-input{flex:1;background:transparent;border:none;outline:none;color:rgba(255,255,255,.72);font-size:14px;font-weight:500;font-family:'Inter',sans-serif;min-width:0}
+.qe-ans-input::placeholder{color:rgba(255,255,255,.28)}
+.qe-ans-check{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;color:transparent;font-size:11px;font-weight:900;line-height:1;padding:0}
+.qe-ans-check:hover{border-color:rgba(255,255,255,.5)}
+.qe-ans-check.on{background:rgba(255,255,255,.88);border-color:rgba(255,255,255,.88);color:rgba(0,0,0,.65)}
+.qe-ans-del{width:18px;height:18px;border:none;background:transparent;color:rgba(255,255,255,.3);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;border-radius:4px;transition:all .15s;flex-shrink:0;padding:0;line-height:1;font-family:'Nunito',sans-serif}
+.qe-ans-del:hover{color:rgba(255,255,255,.75);background:rgba(255,255,255,.09)}
+/* Answer card colour themes */
+.qe-ans-0{background:rgba(170,32,32,.38);border-color:rgba(229,57,53,.28)}
+.qe-ans-1{background:rgba(18,60,116,.44);border-color:rgba(30,136,229,.28)}
+.qe-ans-2{background:rgba(110,82,8,.46);border-color:rgba(249,168,37,.28)}
+.qe-ans-3{background:rgba(18,75,34,.44);border-color:rgba(67,160,71,.28)}
+.qe-ans-4{background:rgba(122,42,190,.3);border-color:rgba(168,100,248,.28)}
+.qe-ans-5{background:rgba(0,138,148,.28);border-color:rgba(0,200,220,.28)}
+.qe-ans-0 .qe-ans-icon{background:rgba(229,57,53,.22);color:#EF5350}
+.qe-ans-1 .qe-ans-icon{background:rgba(30,136,229,.22);color:#42A5F5}
+.qe-ans-2 .qe-ans-icon{background:rgba(249,168,37,.22);color:#FFCA28}
+.qe-ans-3 .qe-ans-icon{background:rgba(67,160,71,.22);color:#66BB6A}
+.qe-ans-4 .qe-ans-icon{background:rgba(168,100,248,.18);color:#CE93D8}
+.qe-ans-5 .qe-ans-icon{background:rgba(0,200,220,.15);color:#4DD0E1}
+.qe-ans-card.is-correct{filter:brightness(1.12)}
+.qe-ans-card.is-correct .qe-ans-check{background:rgba(255,255,255,.88);border-color:rgba(255,255,255,.88);color:rgba(0,0,0,.65)}
+/* Add answer dashed */
+.qe-add-ans{width:100%;margin-top:10px;border:2px dashed rgba(255,255,255,.12);border-radius:12px;background:transparent;padding:13px;font-size:14px;font-weight:600;color:rgba(255,255,255,.3);cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:7px;font-family:'Inter',sans-serif}
+.qe-add-ans:hover{border-color:rgba(255,255,255,.32);color:rgba(255,255,255,.65);background:rgba(255,255,255,.03)}
+.qe-ans-hint{text-align:center;color:rgba(255,255,255,.2);font-size:12px;margin-top:10px;font-family:'Inter',sans-serif}
+/* ── Right settings panel ── */
+.ed-settings{width:262px;background:#1E2235;border-left:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto}
+.ed-settings::-webkit-scrollbar{width:3px}
+.ed-settings::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px}
+.ed-settings-hdr{padding:14px 16px 10px;font-family:'Space Grotesk',sans-serif;font-size:10px;font-weight:700;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.1em;flex-shrink:0;border-bottom:1px solid rgba(255,255,255,.07)}
+.ed-no-q{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:.3}
+.eds-section{padding:11px 14px 9px;border-bottom:1px solid rgba(255,255,255,.05)}
+.eds-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:rgba(255,255,255,.32);margin-bottom:8px;font-family:'Space Grotesk',sans-serif}
+/* Type buttons */
+.eds-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.eds-type-btn{background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.08);border-radius:9px;padding:9px 5px;cursor:pointer;font-family:'Inter',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s}
+.eds-type-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18)}
+.eds-type-btn.active{background:rgba(138,75,240,.2);border-color:hsl(265,78%,58%)}
+.eds-type-icon{font-size:1rem;line-height:1}
+.eds-type-lbl{font-size:10px;font-weight:600;color:rgba(255,255,255,.58);white-space:nowrap}
+.eds-type-btn.active .eds-type-lbl{color:hsl(265,78%,78%)}
+/* Number input + chips */
+.eds-num-input{background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:8px;padding:7px 10px;font-size:15px;font-weight:800;color:#fff;outline:none;width:100%;font-family:'Inter',sans-serif;margin-bottom:7px}
+.eds-num-input:focus{border-color:hsl(265,80%,60%)}
+.eds-chips{display:flex;flex-wrap:wrap;gap:4px}
+.eds-chip{background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.09);border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;color:rgba(255,255,255,.42);cursor:pointer;transition:all .15s;font-family:'Inter',sans-serif}
+.eds-chip:hover{background:rgba(255,255,255,.12);color:rgba(255,255,255,.82)}
+.eds-chip.active{background:hsl(265,80%,55%);border-color:hsl(265,80%,55%);color:#fff}
+.eds-text-input{font-size:12px!important;padding:8px 10px!important}
+.eds-textarea{font-size:12px!important;min-height:52px!important}
+/* ── Poll live bars (game screen) ── */
+.poll-live-wrap{padding:10px 16px;display:flex;flex-direction:column;gap:7px}
+.poll-live-row{display:flex;align-items:center;gap:9px}
+.poll-live-label{font-size:12px;font-weight:800;flex-shrink:0;width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
+.poll-live-bar{flex:1;height:26px;background:rgba(255,255,255,.07);border-radius:7px;overflow:hidden;position:relative}
+.poll-live-fill{height:100%;border-radius:7px;transition:width .5s cubic-bezier(.4,0,.2,1);display:flex;align-items:center;justify-content:flex-end;padding-right:7px;min-width:0}
+.poll-live-pct{font-size:11px;font-weight:900;color:rgba(255,255,255,.9)}
+.poll-live-count{font-size:13px;font-weight:900;min-width:26px;text-align:right;opacity:.6}
+/* ── Mobile ── */
+@media(max-width:768px){
+  .ed-topbar{flex-wrap:wrap;padding:8px 10px;gap:5px;height:auto}
+  .ed-quiz-name{font-size:15px}
+  .ed-toggle-btn,.ed-save-btn{font-size:11px;padding:5px 9px}
+  .ed-3col{flex-direction:column}
+  .ed-sidebar{width:100%;border-right:none;border-bottom:1px solid rgba(255,255,255,.07);max-height:35vh}
+  .ed-settings{width:100%;border-left:none;border-top:1px solid rgba(255,255,255,.07)}
+  .ed-main{padding:20px 16px;align-items:flex-start}
+  .ep-q-big{font-size:20px}
+  .qe-ans-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ── LOGIN ── -->
+<div id="login-screen" class="screen active" style="background:linear-gradient(145deg,#0d0d1f,#1a0538)">
+  <div class="login-card">
+    <input class="login-input" id="pw-input" >
+  </div>
+</div>
+
+<!-- ── DASHBOARD ── -->
+<div id="dash-screen" class="screen dash-screen">
+  <div class="topbar" style="flex-wrap:wrap;gap:8px">
+    <!-- Logo → homepage -->
+    <a href="/" style="display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff;font-size:1.1rem;font-weight:900;letter-spacing:-.3px;flex-shrink:0">
+      🎮 <span style="color:#46D39A">QuizLive</span>
+    </a>
+
+    <!-- Nav tabs -->
+    <div id="topbar-tabs" style="display:flex;align-items:center;gap:2px;flex:1;justify-content:center">
+      <button onclick="switchTab('quizzes')" id="tab-quizzes" class="dash-tab active-tab">📋 Quiz-urile mele</button>
+      <button onclick="switchTab('qanda')" id="tab-qanda" class="dash-tab">💬 Q&amp;A Sessions</button>
+      <button onclick="switchTab('analytics')" id="tab-analytics" class="dash-tab">📊 Statistici</button>
+    </div>
+
+    <!-- Right side -->
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+      <!-- User chip -->
+      <div id="topbar-user-wrap" style="position:relative">
+        <div id="topbar-chip" onclick="toggleUserMenu()" style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:700;font-size:13px">
+          <div id="topbar-avatar-wrap" style="width:30px;height:30px;border-radius:50%;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#a64dff,#46D39A);font-size:13px;font-weight:900" id="topbar-avatar-fallback">?</div>
+          <img id="topbar-avatar" src="" style="display:none;width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0">
+          <div style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.3">
+            <span id="topbar-uname" style="font-size:13px;font-weight:800">...</span>
+            <span id="topbar-plan-badge" style="font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;display:none"></span>
+          </div>
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="opacity:.4;flex-shrink:0"><path d="M2 4l4 4 4-4" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+
+        <!-- USER MENU — premium -->
+        <div id="user-menu" style="display:none;position:absolute;top:calc(100% + 10px);right:0;z-index:200">
+          <!-- User header -->
+          <div id="user-menu-info" style="padding:14px 14px 12px;border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:4px"></div>
+
+          <!-- Upgrade banner free only -->
+          <div id="menu-upgrade-banner" style="display:none;margin:4px 6px 8px;background:linear-gradient(135deg,rgba(70,211,154,.12),rgba(123,47,255,.08));border:1px solid rgba(70,211,154,.2);border-radius:12px;padding:10px 12px;cursor:pointer" onclick="window.location='/pricing'">
+            <div style="font-size:12px;font-weight:900;color:#46D39A;margin-bottom:2px">✦ Upgrade la Pro</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5);font-weight:700">Q&A, sondaje, 200 jucători — 14 zile gratuit</div>
+          </div>
+
+          <!-- App navigation -->
+          <a href="/host" class="menu-item-link"><span class="menu-icon">⊞</span> Dashboard</a>
+          <a href="#" onclick="showProfilePanel();return false;" class="menu-item-link"><span class="menu-icon">◎</span> Profil & Setări</a>
+          <a href="#" onclick="showChangePasswordPanel();return false;" class="menu-item-link"><span class="menu-icon">⚿</span> Schimbă parola</a>
+
+          <div class="menu-divider"></div>
+
+          <!-- Account -->
+          <a href="/subscription" class="menu-item-link"><span class="menu-icon">◈</span> Abonamentul meu</a>
+          <a href="/pricing" class="menu-item-link"><span class="menu-icon">✦</span> Prețuri & Planuri</a>
+
+          <div class="menu-divider"></div>
+
+          <a href="/auth/logout" class="menu-item-link" style="color:#ff5c7a"><span class="menu-icon" style="background:rgba(226,27,60,.1)">→</span> Deconectare</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upgrade banner in dash (free plan only) -->
+  <div id="dash-upgrade-bar" style="display:none;background:linear-gradient(90deg,rgba(70,211,154,.08),rgba(123,47,255,.08));border-bottom:1px solid rgba(70,211,154,.15);padding:11px 24px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex-shrink:0">
+    <div style="font-size:14px;font-weight:700">🚀 <strong>Plan Free</strong> · 3 quiz-uri, 20 jucători/sesiune · <span style="opacity:.6">Upgrade pentru acces complet</span></div>
+    <a href="/pricing" style="background:linear-gradient(135deg,#1fa870,var(--green));color:#0d0d1a;font-size:13px;font-weight:900;padding:8px 18px;border-radius:10px;text-decoration:none;flex-shrink:0;white-space:nowrap">💎 Upgrade Pro — 14 zile gratis →</a>
+  </div>
+
+  <!-- Analytics tab panel -->
+  <div id="analytics-panel" style="display:none;padding:20px 24px 40px;max-width:860px;margin:0 auto;width:100%">
+    <div style="font-size:1.2rem;font-weight:900;margin-bottom:18px">📊 Statisticile tale</div>
+
+    <!-- Summary cards -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:28px" id="stats-grid">
+      <div style="background:#1a1a2e;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;text-align:center">
+        <div style="font-size:2rem;font-weight:900;color:#46D39A" id="stat-quizzes">—</div>
+        <div style="font-size:11px;opacity:.55;margin-top:4px;font-weight:800">Quiz-uri create</div>
+      </div>
+      <div style="background:#1a1a2e;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;text-align:center">
+        <div style="font-size:2rem;font-weight:900;color:#3EC2FF" id="stat-sessions">—</div>
+        <div style="font-size:11px;opacity:.55;margin-top:4px;font-weight:800">Sesiuni quiz</div>
+      </div>
+      <div style="background:#1a1a2e;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;text-align:center">
+        <div style="font-size:2rem;font-weight:900;color:#a64dff" id="stat-players">—</div>
+        <div style="font-size:11px;opacity:.55;margin-top:4px;font-weight:800">Jucători totali</div>
+      </div>
+      <div style="background:#1a1a2e;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;text-align:center">
+        <div style="font-size:2rem;font-weight:900;color:#FFD700" id="stat-questions">—</div>
+        <div style="font-size:11px;opacity:.55;margin-top:4px;font-weight:800">Întrebări create</div>
+      </div>
+      <div style="background:#1a1a2e;border:1px solid rgba(166,77,255,.25);border-radius:14px;padding:16px;text-align:center">
+        <div style="font-size:2rem;font-weight:900;color:#a64dff" id="stat-qa-sessions">—</div>
+        <div style="font-size:11px;opacity:.55;margin-top:4px;font-weight:800">Sesiuni Q&amp;A</div>
+      </div>
+    </div>
+
+    <!-- Q&A Sessions history -->
+    <div style="margin-bottom:28px">
+      <div style="font-size:11px;font-weight:900;opacity:.4;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">💬 Sesiuni Q&amp;A salvate</div>
+      <div id="qa-history-list">
+        <div style="opacity:.35;font-size:13px;font-weight:700;text-align:center;padding:32px 0" id="qa-history-empty">
+          Nicio sesiune Q&amp;A închisă încă.<br>
+          <span style="font-size:12px;opacity:.7">Sesiunile se salvează automat când le închizi.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Per-quiz quick-access -->
+    <div>
+      <div style="font-size:11px;font-weight:900;opacity:.4;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">🎮 Statistici per quiz</div>
+      <div id="stats-quiz-list">
+        <div style="opacity:.35;font-size:13px;text-align:center;padding:24px 0">Se încarcă...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dash-body" id="dash-body">
+    <div style="opacity:.4;font-size:14px;text-align:center;padding:40px">Loading…</div>
+  </div>
+  <!-- Q&A SESSIONS PANEL -->
+<div id="qanda-panel" style="display:none;padding:24px;max-width:900px;margin:0 auto">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px">
+    <div>
+      <div style="font-size:20px;font-weight:900">💬 Sesiuni Q&amp;A <span style="font-size:11px;background:linear-gradient(135deg,#f7971e,#ffd200);color:#1a0538;border-radius:6px;padding:2px 8px;font-weight:900;vertical-align:middle;margin-left:6px">PRO</span></div>
+      <div style="font-size:13px;opacity:.4;font-weight:700;margin-top:4px">Sesiunile live de Q&amp;A anonime pentru audiența ta</div>
+    </div>
+    <button class="btn btn-purple" onclick="openNewQASession()" style="gap:6px" id="btn-new-qa">💬 + Sesiune nouă</button>
+  </div>
+  <!-- Free user upsell banner -->
+  <div id="qa-upsell" style="display:none;background:linear-gradient(135deg,rgba(247,151,30,.12),rgba(255,210,0,.08));border:1px solid rgba(247,151,30,.3);border-radius:16px;padding:24px 28px;margin-bottom:24px;text-align:center">
+    <div style="font-size:28px;margin-bottom:8px">🔒</div>
+    <div style="font-size:17px;font-weight:900;margin-bottom:6px">Q&amp;A Sessions este disponibil din planul <span style="color:#ffd200">PRO</span></div>
+    <div style="font-size:13px;opacity:.5;font-weight:700;margin-bottom:16px">Colectează întrebări anonime de la audiența ta în timp real</div>
+    <button class="btn" style="background:linear-gradient(135deg,#f7971e,#ffd200);color:#1a0538;font-weight:900" onclick="window.location.href='/pricing'">⭐ Upgrade la PRO</button>
+  </div>
+  <!-- Active sessions -->
+  <div style="font-size:11px;font-weight:900;opacity:.4;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">🟢 Sesiuni active acum</div>
+  <div id="qa-sessions-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:32px">
+    <div style="opacity:.3;text-align:center;padding:40px 20px;grid-column:1/-1;font-size:14px;font-weight:700" id="qa-sessions-empty">
+      💬 Nicio sesiune activă momentan.<br>
+      <span style="font-size:13px;opacity:.7">Creează o sesiune nouă pentru a începe.</span>
+    </div>
+  </div>
+
+  <!-- Past saved sessions -->
+  <div style="font-size:11px;font-weight:900;opacity:.4;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">📁 Sesiuni salvate</div>
+  <div id="qa-past-sessions-list">
+    <div style="opacity:.3;text-align:center;padding:32px 20px;font-size:13px;font-weight:700" id="qa-past-empty">
+      Nicio sesiune salvată încă.<br>
+      <span style="font-size:12px;opacity:.7">Sesiunile se salvează automat când le închizi.</span>
+    </div>
+  </div>
+</div>
+</div>
+
+
+
+
+<!-- ── EDITOR ── -->
+<div id="editor-screen" class="screen editor-screen" style="flex-direction:column">
+
+  <!-- Mobile tabs -->
+  <div class="editor-mobile-tabs" id="editor-tabs" style="display:none">
+    <button class="active" onclick="setEditorTab('questions')" id="tab-questions">📋 Întrebări</button>
+    <button onclick="setEditorTab('edit')" id="tab-edit">✏️ Editare</button>
+    <button onclick="setEditorTab('settings')" id="tab-settings">⚙️ Setări</button>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="ed-topbar">
+    <button class="ed-back-btn" onclick="backToDash()">←</button>
+    <div class="ed-logo-chip">
+      <span class="ed-logo-icon">⚡</span>
+      <span class="ed-logo-name">QuizLive</span>
+    </div>
+    <input class="ed-quiz-name" id="eq-quiz-name" placeholder="Numele quizului…" oninput="markUnsaved()">
+    <div class="unsaved-dot hidden" id="unsaved-dot" title="Modificări nesalvate" style="flex-shrink:0"></div>
+    <div style="flex:1;min-width:8px"></div>
+    <button class="ed-toggle-btn" id="tog-test-mode" onclick="toggleTestMode()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      Test Mode
+    </button>
+    <button class="ed-toggle-btn" id="tog-shuf-q" onclick="toggleShuffle('shuffleQuestions')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+      Questions
+    </button>
+    <button class="ed-toggle-btn" id="tog-shuf-a" onclick="toggleShuffle('shuffleAnswers')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+      Answers
+    </button>
+    <div class="ed-sep"></div>
+    <button class="ed-save-btn" id="save-only-btn" onclick="saveOnly()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Save
+    </button>
+    <button class="ed-launch-btn" onclick="saveAndHost()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Launch
+    </button>
+  </div>
+
+  <!-- 3-COLUMN BODY -->
+  <div class="ed-3col">
+
+    <!-- LEFT: Questions list -->
+    <div class="ed-sidebar" id="eq-sidebar">
+      <div class="ed-sidebar-header">Questions</div>
+      <div id="eq-q-list" class="ed-q-list"></div>
+      <div class="ed-sidebar-btm">
+        <input type="file" id="csv-import-input" accept=".csv,.txt" style="display:none" onchange="importCSV(this)">
+        <button class="ed-add-q-btn" onclick="addQuestion()">＋ Add question</button>
+        <button class="ed-q-btn" onclick="document.getElementById('csv-import-input').click()" title="Import CSV" style="width:34px;height:34px;flex-shrink:0;font-size:14px">📥</button>
+        <button class="ed-q-btn" onclick="downloadSampleCSV()" title="Sample CSV" style="width:34px;height:34px;flex-shrink:0;font-size:14px;opacity:.55">📄</button>
+      </div>
+    </div>
+
+    <!-- CENTER: Question editor -->
+    <div class="ed-main" id="eq-main">
+      <div class="eq-empty-state">
+        <div style="font-size:3.5rem;margin-bottom:14px">✏️</div>
+        <div style="font-size:17px;font-weight:700;font-family:'Space Grotesk',sans-serif">Select or add a question</div>
+        <div style="font-size:13px;margin-top:6px;opacity:.5;font-family:'Inter',sans-serif">Use the left panel to get started</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Settings panel -->
+    <div class="ed-settings" id="ed-settings">
+      <div class="ed-settings-hdr">Settings</div>
+      <div class="ed-no-q" id="ed-no-q">
+        <div style="font-size:2.2rem;margin-bottom:10px">⚙️</div>
+        <div style="font-size:13px;font-weight:700;font-family:'Inter',sans-serif;opacity:.7">Select a question<br>to see settings</div>
+      </div>
+      <div id="ed-settings-content" style="display:none;flex-direction:column">
+        <!-- Quiz Types -->
+        <div class="eds-section">
+          <div class="eds-label">Quiz Types</div>
+          <div class="eds-type-grid" id="eds-type-grid"></div>
+        </div>
+        <!-- Slido Types (Poll) — populated by showSettingsPanel -->
+        <div class="eds-section" id="eds-slido-section" style="display:none">
+          <div class="eds-label">Slido Types</div>
+          <div id="eds-slido-grid"></div>
+        </div>
+        <!-- Time limit -->
+        <div class="eds-section">
+          <div class="eds-label">Time limit</div>
+          <input class="eds-num-input" type="number" id="ep-time" min="1" max="600" oninput="syncQ()" style="display:none">
+          <div class="eds-chips" id="eds-time-chips"></div>
+        </div>
+        <!-- Points -->
+        <div class="eds-section">
+          <div class="eds-label">Points</div>
+          <input class="eds-num-input" type="number" id="ep-pts" min="0" max="99999" oninput="syncQ()" style="display:none">
+          <div class="eds-chips" id="eds-pts-chips"></div>
+        </div>
+        <!-- Image -->
+        <div class="eds-section">
+          <div class="eds-label">🖼 Image URL</div>
+          <input class="ep-input eds-text-input" type="url" id="ep-img" placeholder="https://…" oninput="syncQ()" style="background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:8px;padding:8px 10px;font-size:12px;color:#fff;outline:none;width:100%">
+          <img id="ep-img-prev" style="display:none;width:100%;border-radius:10px;margin-top:8px;max-height:120px;object-fit:cover">
+        </div>
+        <!-- Explanation -->
+        <div class="eds-section">
+          <div class="eds-label">💡 Explanation</div>
+          <textarea class="ep-textarea eds-textarea" id="ep-expl" placeholder="Optional — shown after answer…" oninput="syncQ()" style="background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:8px;padding:8px 10px;font-size:12px;color:#fff;outline:none;width:100%;resize:vertical;min-height:52px;font-family:'Inter',sans-serif"></textarea>
+        </div>
+        <!-- Test mode grading -->
+        <div id="grading-scale-row" style="display:none">
+          <div class="eds-section">
+            <div class="eds-label">📝 Test Mode Options</div>
+            <button id="tog-show-reveal" class="btn btn-ghost btn-sm" style="width:100%;font-size:11px;justify-content:center;margin-bottom:7px;font-family:'Inter',sans-serif" onclick="toggleShowReveal()">💬 Discuss answer: <span id="show-reveal-label">NO</span></button>
+            <div style="font-size:10px;opacity:.35;margin-bottom:5px;font-weight:700;text-align:center;text-transform:uppercase;letter-spacing:.07em;font-family:'Space Grotesk',sans-serif">Grading scale</div>
+            <div style="display:flex;gap:4px">
+              <button class="eds-chip grading-btn" data-scale="0-10" onclick="setGradingScale('0-10')">0–10</button>
+              <button class="eds-chip grading-btn" data-scale="1-10" onclick="setGradingScale('1-10')">1–10</button>
+              <button class="eds-chip grading-btn" data-scale="0-100" onclick="setGradingScale('0-100')">0–100%</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <!-- FAB mobile -->
+  <button class="fab-add-question" id="fab-add" onclick="addQuestion();setEditorTab('edit')" title="Add question">＋</button>
+</div>
+
+<!-- ── PLAY SETTINGS MODAL ── -->
+<div id="play-settings-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(10px);z-index:300;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#13132b;border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:28px 24px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 60px rgba(0,0,0,.8)">
+    <div style="font-size:1.2rem;font-weight:900;text-align:center">⚙️ Configurare joc</div>
+
+    <!-- Custom PIN -->
+    <div>
+      <div style="font-size:12px;font-weight:800;opacity:.55;margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px">PIN personalizat</div>
+      <input id="custom-pin-input" type="tel" inputmode="numeric" maxlength="8"
+        placeholder="ex: 123456 (lasă gol = aleatoriu)"
+        style="background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.1);border-radius:10px;padding:12px 14px;font-size:17px;font-weight:800;color:#fff;outline:none;width:100%;font-family:Nunito,sans-serif;letter-spacing:3px;text-align:center"
+        onkeydown="if(event.key==='Enter')launchWithSettings()"
+        onfocus="this.style.borderColor='#46D39A'" onblur="this.style.borderColor='rgba(255,255,255,.1)'">
+      <div id="custom-pin-error" style="color:#ff6b7a;font-size:12px;font-weight:700;margin-top:5px;min-height:16px;text-align:center"></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn btn-green" onclick="launchWithSettings()" style="width:100%;justify-content:center;padding:14px;font-size:16px">▶ Lansează jocul</button>
+      <button class="btn btn-ghost" onclick="closePlaySettings()" style="width:100%;justify-content:center">Anulează</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── LOBBY ── -->
+<div id="lobby-screen" class="screen lobby-screen">
+  <div class="lobby-top">
+    <button class="btn btn-ghost btn-sm" onclick="endGameAndGoBack()">✕ Oprește</button>
+    <div style="flex:1;font-size:14px;font-weight:800;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="lobby-quiz-name">Quiz</div>
+    <button class="btn btn-ghost btn-sm" onclick="toggleMute()" id="mute-btn" title="Mute/Unmute">🔊</button>
+    <button class="btn btn-green" id="lobby-start-btn" onclick="startGame()" disabled>▶ Start Game</button>
+  </div>
+  <div class="lobby-main">
+    <div class="lobby-left">
+      <!-- PIN display -->
+      <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:28px;padding:32px 48px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px">
+        <div class="pin-label">Cod PIN joc</div>
+        <div class="pin-big" id="lobby-pin">------</div>
+        <div class="pin-url" id="lobby-url"></div>
+        <img id="lobby-qr" src="" alt="QR" style="width:120px;height:120px;border-radius:12px;background:#fff;padding:6px;display:none">
+        <div style="font-size:12px;opacity:.35;font-weight:700" id="lobby-qr-hint"></div>
+      </div>
+      <div style="opacity:.4;font-size:13px;font-weight:700;text-align:center">Scanează QR sau introdu PIN-ul pe <strong>quizlive.ro</strong></div>
+    </div>
+    <div class="lobby-right">
+      <div class="lobby-players-header">
+        <span>Jucători</span>
+        <span id="lobby-count" style="background:rgba(70,211,154,.15);color:var(--green);border-radius:20px;padding:2px 10px;font-size:12px">0</span>
+      </div>
+      <div class="lobby-players-list" id="lobby-players-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── GAME ── -->
+<div id="game-screen" class="screen game-screen">
+  <div class="game-header">
+    <div class="game-qnum" id="g-qnum">Q 1 / 1</div>
+    <svg width="56" height="56" viewBox="0 0 56 56">
+      <circle cx="28" cy="28" r="23" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.15)" stroke-width="4"/>
+      <circle id="g-timer-ring" cx="28" cy="28" r="23" fill="none" stroke="#46D39A" stroke-width="5"
+        stroke-dasharray="144.5" stroke-dashoffset="0" stroke-linecap="round"
+        style="transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .95s linear,stroke .3s"/>
+      <text x="28" y="34" text-anchor="middle" fill="#fff" font-size="16" font-weight="900" font-family="Nunito" id="g-timer-text">20</text>
+    </svg>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span style="font-size:13px;opacity:.55;font-weight:700" id="g-pts">1000 pts</span>
+      <button id="reveal-btn" class="btn btn-ghost btn-sm" onclick="socket.emit('host:reveal')" style="margin-right:4px">⚡ Reveal</button><button class="btn btn-red btn-sm" onclick="endGameAndGoBack()" title="Stop game">✕</button>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="g-progress" style="width:100%;background:#46D39A"></div></div>
+  <div class="big-question-card">
+    <img id="g-q-img" style="display:none">
+    <div class="big-q-text" id="g-q-text"></div>
+    <div style="text-align:center;font-size:12px;opacity:.4;font-weight:700;margin-top:6px" id="g-q-type"></div>
+  </div>
+  <div id="g-ans-wrap"></div>
+  <div class="ans-count-bar" id="ans-count-bar">
+    <div class="ans-count-num" id="g-ans-count">0 / 0</div>
+    <div class="ans-count-bg"><div class="ans-count-fill" id="g-ans-fill"></div></div>
+    <div style="font-size:12px;opacity:.45;font-weight:700">answered</div>
+  </div>
+  <div class="dist-section" id="dist-section" style="display:none"></div>
+
+  <!-- Reveal overlay (slides up from bottom) -->
+  <div class="reveal-overlay" id="reveal-overlay">
+    <div style="font-size:36px" id="rv-emoji">🎯</div>
+    <div style="font-size:18px;font-weight:900" id="rv-title">Answers revealed!</div>
+    <div style="font-size:13px;opacity:.6;font-weight:700" id="rv-sub"></div>
+    <div id="rv-explanation" style="display:none;background:rgba(70,211,154,.1);border:1px solid rgba(70,211,154,.25);border-radius:10px;padding:10px 14px;font-size:13px;font-weight:700;max-width:460px;width:100%;text-align:left;line-height:1.5;margin:2px 0"></div>
+    <div id="rv-correct-count" style="font-size:20px;font-weight:900;color:#46D39A;margin:4px 0 2px"></div>
+    <button class="btn btn-green" style="font-size:17px;padding:14px 40px;margin-top:8px"
+      onclick="skipToLeaderboard()">&#128202; Leaderboard &#8594;</button>
+    <div style="font-size:11px;opacity:.28;font-weight:600;margin-top:6px">Sau apasă <kbd style="background:rgba(255,255,255,.12);padding:1px 7px;border-radius:4px">Space</kbd></div>
+  </div>
+</div>
+
+<!-- ── LEADERBOARD ── -->
+<div id="lb-screen" class="screen lb-screen">
+  <div class="lb-header">
+    <div style="font-size:1.2rem;font-weight:900">📊 Leaderboard</div>
+    <div style="font-size:12px;opacity:.4;font-weight:700" id="lb-qinfo"></div>
+    <button class="btn btn-red btn-sm" onclick="endGameAndGoBack()" style="margin-left:auto;margin-right:8px" title="End game">✕ End</button>
+    <div id="lb-question-ctx" style="font-size:11px;opacity:.3;font-weight:600;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px"></div>
+    <button class="btn btn-green btn-sm" id="lb-next-btn" onclick="nextQuestion()">Next Question →</button>
+  </div>
+  <div class="lb-body" id="lb-body"></div>
+</div>
+
+<!-- ── PODIUM ── -->
+<div id="podium-screen" class="screen podium-screen">
+  <canvas id="confetti-cv"></canvas>
+  <div style="font-size:1rem;font-weight:700;opacity:.5;text-transform:uppercase;letter-spacing:2px;padding:18px 0 6px">🏆 Final Results</div>
+  <div class="pod-full-lb" id="pod-full-lb" style="display:none"></div>
+  <div class="podium-stage" id="podium-stage"></div>
+  <div id="pod-btns" style="display:none;gap:10px;padding:16px 18px;justify-content:center;flex-wrap:wrap">
+    <button class="btn btn-ghost" onclick="endGameAndGoBack()">🏠 Dashboard</button>
+    <button class="btn btn-green" onclick="goToLobbyAgain()">▶ Joacă din nou</button>
+  </div>
+</div>
+
+
+<script>
+// ── Mute ──────────────────────────────────────────────────────────────────
+var sfxMuted = false;
+function toggleMute() {
+  sfxMuted = !sfxMuted;
+  var btn = document.getElementById('mute-btn');
+  if (btn) btn.textContent = sfxMuted ? '🔇' : '🔊';
+  if (sfxMuted) { stopLobbyMusic(); } else { var ls=document.getElementById('lobby-screen'); if(ls&&ls.classList.contains('active')) startLobbyMusic(); }
+}
+
+
+// ── Custom confirm (replaces browser confirm()) ───────────────────────────
+var _confirmResolve = null;
+function customConfirm(msg) {
+  return new Promise(function(resolve) {
+    var modal = document.getElementById('confirm-modal');
+    document.getElementById('confirm-msg').textContent = msg;
+    modal.style.display = 'flex';
+    _confirmResolve = function(val) {
+      modal.style.display = 'none';
+      _confirmResolve = null;
+      resolve(val);
+    };
+  });
+}
+
+
+// ── Save only (no host) ───────────────────────────────────────────────────
+async function saveOnly() {
+  if (!editingQuiz.questions.length) { alert('Adauga cel putin o intrebare!'); return; }
+  await saveQuiz();
+  document.getElementById('unsaved-dot').classList.add('hidden');
+  unsaved = false;
+  var btn = document.getElementById('save-only-btn');
+  if (btn) { btn.textContent = '✓ Salvat!'; btn.style.background='#46D39A'; btn.style.color='#0f0f1a';
+    setTimeout(function(){
+      btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save';
+      btn.style.background='';btn.style.color='';
+    }, 1800); }
+}
+
+// ── Reorder questions ──────────────────────────────────────────────────────
+function moveQuestion(e, i, dir) {
+  e.stopPropagation();
+  var j = i + dir;
+  if (j < 0 || j >= editingQuiz.questions.length) return;
+  var tmp = editingQuiz.questions[i];
+  editingQuiz.questions[i] = editingQuiz.questions[j];
+  editingQuiz.questions[j] = tmp;
+  editingQIndex = j;
+  renderEditorSidebar(); openQuestionEditor(j); markUnsaved();
+}
+
+// ── Duplicate question ─────────────────────────────────────────────────────
+function dupQuestion(e, i) {
+  e.stopPropagation();
+  var copy = JSON.parse(JSON.stringify(editingQuiz.questions[i]));
+  copy.id = uid();
+  editingQuiz.questions.splice(i + 1, 0, copy);
+  editingQIndex = i + 1;
+  renderEditorSidebar(); openQuestionEditor(i + 1); markUnsaved();
+}
+
+// ── Duplicate quiz ─────────────────────────────────────────────────────────
+async function duplicateQuiz(id) {
+  var quizzes = await fetch('/api/quizzes').then(function(r){return r.json();});
+  var orig = quizzes.find(function(q){return q.id===id;});
+  if (!orig) return;
+  var copy = JSON.parse(JSON.stringify(orig));
+  delete copy.id;
+  copy.name = orig.name + ' (Copy)';
+  copy.createdAt = new Date().toISOString();
+  await fetch('/api/quizzes', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(copy)});
+  loadDashboard();
+}
+
+// ── Shuffle toggles ────────────────────────────────────────────────────────
+function toggleShuffle(key) {
+  if (!editingQuiz) return;
+  editingQuiz[key] = !editingQuiz[key];
+  updateShuffleButtons(); markUnsaved();
+}
+function updateShuffleButtons() {
+  if (!editingQuiz) return;
+  [['shuffleQuestions','tog-shuf-q'],['shuffleAnswers','tog-shuf-a']].forEach(function(pair){
+    var el = document.getElementById(pair[1]);
+    if (!el) return;
+    el.classList.toggle('on', !!editingQuiz[pair[0]]);
+  });
+}
+function toggleTestMode(){if(!editingQuiz)return;editingQuiz.isTestMode=!editingQuiz.isTestMode;if(!editingQuiz.gradingScale)editingQuiz.gradingScale='0-10';if(editingQuiz.showReveal===undefined)editingQuiz.showReveal=false;syncTestModeUI();markUnsaved();}
+function toggleShowReveal(){if(!editingQuiz)return;editingQuiz.showReveal=!editingQuiz.showReveal;syncTestModeUI();markUnsaved();}
+function setGradingScale(sc){if(!editingQuiz)return;editingQuiz.gradingScale=sc;updateGradingButtons();markUnsaved();}
+function updateGradingButtons(){document.querySelectorAll('.grading-btn').forEach(function(b){var a=b.dataset.scale===(editingQuiz&&editingQuiz.gradingScale||'0-10');b.classList.toggle('active',a);});}
+function syncTestModeUI(){if(!editingQuiz)return;var on=!!editingQuiz.isTestMode,rv=!!editingQuiz.showReveal;var lbl=document.getElementById('test-mode-label'),row=document.getElementById('grading-scale-row'),btn=document.getElementById('tog-test-mode'),rvL=document.getElementById('show-reveal-label'),rvB=document.getElementById('tog-show-reveal');if(lbl)lbl.textContent=on?'ON':'OFF';if(row)row.style.display=on?'block':'none';if(btn){btn.classList.toggle('on',on);}if(rvL)rvL.textContent=rv?'DA':'NU';if(rvB){rvB.classList.toggle('on',rv);}updateGradingButtons();}
+
+
+// ── Explanation sync ───────────────────────────────────────────────────────
+function syncExpl() {
+  var el = document.getElementById('ep-expl');
+  if (el && editingQIndex >= 0) { editingQuiz.questions[editingQIndex].explanation = el.value; markUnsaved(); }
+}
+
+
+// ── Constants & Helpers ───────────────────────────────────────────────────
+const COLORS=[{bg:'#e21b3c',icon:'▲'},{bg:'#1368ce',icon:'◆'},{bg:'#d89e00',icon:'●'},{bg:'#26890c',icon:'✖'},{bg:'#9b59b6',icon:'★'},{bg:'#16a085',icon:'♠'}];
+const MEDALS=['🥇','🥈','🥉'];
+function uid(){return Math.random().toString(36).slice(2,9);}
+function escHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function animCountUp(el,from,to,dur){const t0=performance.now();function f(now){const p=Math.min((now-t0)/dur,1),e=1-Math.pow(1-p,3);el.textContent=Math.round(from+(to-from)*e).toLocaleString();if(p<1)requestAnimationFrame(f);}requestAnimationFrame(f);}
+
+// ── State ─────────────────────────────────────────────────────────────────
+let currentPin=null, currentQuizId=null, currentQuizQuestions=[];
+let editingQuiz=null, editingQIndex=-1, unsaved=false;
+let currentQData=null, isLastQ=false, leaderboard=[], prevLBScores={};
+
+
+const socket=io({transports:['websocket']});
+
+// ── Login ──────────────────────────────────────────────────────────────────
+// (Authentication is handled server-side via /api/me redirect)
+
+// ── Dashboard ──────────────────────────────────────────────────────────────
+function loadDashboard(){
+  fetch('/api/quizzes').then(r=>r.json()).then(quizzes=>{
+    const body=document.getElementById('dash-body');
+    if(!quizzes.length){
+      body.innerHTML=`<div class="empty-state">
+        <div class="empty-state-icon">🎮</div>
+        <div class="empty-state-title">Niciun quiz încă</div>
+        <div class="empty-state-sub">Creează primul tău quiz și invită prietenii să joace live!</div>
+        <button class="btn btn-green" style="margin-top:8px;padding:14px 28px;font-size:15px" onclick="createNewQuiz()">+ Creează primul quiz</button>
+      </div>`;
+      return;
+    }
+    function quizAccentColor(id,idx){
+      const A=['#7b2fff','#26e4f5','#ff8b00','#e21b3c','#46D39A','#e91e63','#FFD700','#3EC2FF','#ff6b7a','#a64dff'];
+      // DJB2 hash - proven spread for short strings
+      var h=5381;
+      var s=String(id);
+      for(var i=0;i<s.length;i++){h=(((h<<5)+h)+s.charCodeAt(i))&0xFFFFFFFF;}
+      return A[Math.abs(h)%A.length];
+    }
+    body.innerHTML=`<div class="dash-section-label" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <span style="font-size:11px;font-weight:900;opacity:.4;text-transform:uppercase;letter-spacing:1px">Quiz-urile mele (${quizzes.length})</span>
+      <button class="btn btn-green" onclick="createNewQuiz()" style="font-size:12px;padding:7px 14px;gap:5px">+ New Quiz</button>
+    </div><div class="dash-grid" id="quiz-grid"></div>`;
+    const grid=document.getElementById('quiz-grid');
+    quizzes.forEach((q,idx)=>{
+      const accent=quizAccentColor(q.id||q.name||String(idx),idx);
+      const qcount=(q.questions||[]).length;
+      const date=new Date(q.created_at||q.createdAt).toLocaleDateString('ro-RO',{day:'numeric',month:'short',year:'numeric'});
+      const card=document.createElement('div');
+      card.className='quiz-card';
+      card.style.borderLeft=`4px solid ${accent}`;
+      card.innerHTML=`
+        <div style="padding:18px 18px 14px;display:flex;flex-direction:column;gap:12px;flex:1">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+            <div class="quiz-card-name">${escHtml(q.name)}</div>
+            <div style="font-size:11px;font-weight:800;background:${accent}22;color:${accent};padding:3px 10px;border-radius:20px;white-space:nowrap;flex-shrink:0">${qcount} întreb.</div>
+          </div>
+          <div class="quiz-card-meta">${date}</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn btn-green" style="width:100%;justify-content:center;padding:12px 16px" onclick="hostQuiz('${q.id}')">▶ Host</button>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost btn-sm" style="flex:1;justify-content:center" onclick="openQuizEditor('${q.id}')">✎ Editează</button>
+              <button class="btn btn-ghost btn-sm" style="flex:1;justify-content:center" onclick="duplicateQuiz('${q.id}')">⧉ Copie</button>
+              <button class="btn btn-ghost btn-sm" style="flex:1;justify-content:center" onclick="showQuizStats('${q.id}','${escHtml(q.name)}','${q.gradingScale||"0-10"}')" title="Statistici">📊 Stats</button>
+              <button class="btn btn-sm" style="width:36px;padding:0;justify-content:center;flex-shrink:0;background:rgba(226,27,60,.22);color:#ff6b7a;border:1px solid rgba(226,27,60,.35)" onclick="deleteQuiz('${q.id}')" title="Șterge quiz">🗑</button>
+            </div>
+          </div>
+        </div>`;
+      grid.appendChild(card);
+    });
+    const nc=document.createElement('div');nc.className='new-quiz-card';
+    nc.innerHTML='<div style="font-size:2.5rem">＋</div><div>Quiz nou</div>';
+    nc.onclick=createNewQuiz; grid.appendChild(nc);
+  }).catch(e=>{
+    document.getElementById('dash-body').innerHTML=`<div class="empty-state"><div class="empty-state-icon">⚠️</div><div class="empty-state-title">Eroare la încărcare</div><div class="empty-state-sub">${e.message}</div></div>`;
+  });
+}
+
+function createNewQuiz(){
+  editingQuiz={id:null,name:'Quiz nou',questions:[],shuffleQuestions:false,shuffleAnswers:false,isTestMode:false,gradingScale:'0-10',showReveal:false};
+  editingQIndex=-1;unsaved=false;
+  document.getElementById('eq-quiz-name').value=editingQuiz.name;
+  var tabs=document.getElementById('editor-tabs');
+  if(tabs)tabs.style.display=window.innerWidth<=768?'flex':'none';
+  renderEditorSidebar();syncTestModeUI();updateShuffleButtons();
+  document.getElementById('eq-main').innerHTML='<div class="eq-empty-state"><div style="font-size:3rem;margin-bottom:10px">✏️</div><div style="font-size:16px;font-weight:900">Adaugă prima întrebare</div><div style="font-size:13px;margin-top:6px;opacity:.5">Apasă ＋ Adaugă din stânga</div></div>';
+  showScreen('editor-screen');
+  setEditorTab('questions');
+}
+
+function openQuizEditor(id){
+  fetch('/api/quizzes').then(r=>r.json()).then(quizzes=>{
+    const q=quizzes.find(x=>x.id===id);if(!q)return;
+    editingQuiz=JSON.parse(JSON.stringify(q));editingQIndex=editingQuiz.questions.length>0?0:-1;unsaved=false;
+    if(editingQuiz.isTestMode===undefined)editingQuiz.isTestMode=false;
+    if(!editingQuiz.gradingScale)editingQuiz.gradingScale='0-10';
+    if(editingQuiz.showReveal===undefined)editingQuiz.showReveal=false;
+    if(editingQuiz.isTestMode===undefined)editingQuiz.isTestMode=false;
+    if(!editingQuiz.gradingScale)editingQuiz.gradingScale='0-10';
+    document.getElementById('eq-quiz-name').value=editingQuiz.name;
+    // Show mobile tabs on small screens
+    var tabs=document.getElementById('editor-tabs');
+    if(tabs)tabs.style.display=window.innerWidth<=768?'flex':'none';
+    renderEditorSidebar();syncTestModeUI();updateShuffleButtons();
+    if(editingQIndex>=0)openQuestionEditor(0);
+    else{document.getElementById('eq-main').innerHTML='<div class="eq-empty-state"><div style="font-size:3rem;margin-bottom:10px">✏️</div><div style="font-size:16px;font-weight:900">Selectează sau adaugă o întrebare</div><div style="font-size:13px;margin-top:6px;opacity:.5">Folosește panoul din stânga</div></div>';}
+    showScreen('editor-screen');
+    setEditorTab('questions');
+  });
+}
+
+async function deleteQuiz(id){if(!await customConfirm('Stergi quiz-ul?'))return;fetch('/api/quizzes/'+id,{method:'DELETE'}).then(()=>loadDashboard());}
+async function backToDash(){
+  if(unsaved && editingQuiz && editingQuiz.questions.length){
+    try{ await saveQuiz(); }catch(e){}  // autosave silently
+  }
+  showScreen('dash-screen');loadDashboard();
+}
+
+// ── Editor ─────────────────────────────────────────────────────────────────
+function markUnsaved(){unsaved=true;document.getElementById('unsaved-dot').classList.remove('hidden');}
+
+function renderEditorSidebar(){
+  var typeName={single:'Single Choice',multi:'Multiple Choice',truefalse:'True / False',slider:'Slider',typeAnswer:'Type Answer',order:'Arrange',poll:'Poll'};
+  // Answer strip colours for thumbnail
+  var stripColors=[['#EF5350','#42A5F5','#FFCA28','#66BB6A'],['#EF5350','#42A5F5'],['#46D39A','#e25c5c'],['#42A5F5','#FFCA28','#EF5350'],['#a78bfa'],['#42A5F5'],['#EF5350','#42A5F5','#FFCA28','#66BB6A']];
+  var typeIdx={single:0,multi:1,truefalse:2,slider:3,typeAnswer:4,order:5,poll:6};
+  document.getElementById('eq-q-list').innerHTML=editingQuiz.questions.map(function(q,i){
+    var colors=stripColors[typeIdx[q.type]||0];
+    var strip=colors.map(function(c){return '<span class="ed-q-strip-seg" style="background:'+c+'"></span>';}).join('');
+    return '<div class="ed-q-item'+(i===editingQIndex?' active':'')+'" onclick="openQuestionEditor('+i+')">'+
+      '<div class="ed-q-header-row">'+
+        '<div class="ed-q-num">'+(i+1)+'</div>'+
+        '<div class="ed-q-body">'+
+          '<div class="ed-q-title">'+(q.question||'Untitled question')+'</div>'+
+        '</div>'+
+        '<div class="ed-q-actions">'+
+          '<button class="ed-q-btn" title="Up" onclick="moveQuestion(event,'+i+',-1)">↑</button>'+
+          '<button class="ed-q-btn" title="Down" onclick="moveQuestion(event,'+i+',1)">↓</button>'+
+          '<button class="ed-q-btn" title="Duplicate" onclick="dupQuestion(event,'+i+')">⧉</button>'+
+          '<button class="ed-q-btn red" title="Delete" onclick="deleteQuestion(event,'+i+')">🗑</button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="ed-q-type">'+(typeName[q.type]||q.type)+'</div>'+
+      '<div class="ed-q-strip">'+strip+'</div>'+
+    '</div>';
+  }).join('');
+}
+
+function addQuestion(){
+  const q={id:uid(),type:'single',question:'',answers:['','','',''],correct:[0],timeLimit:20,points:1000,image:'',explanation:''};
+  editingQuiz.questions.push(q);editingQIndex=editingQuiz.questions.length-1;
+  renderEditorSidebar();openQuestionEditor(editingQIndex);markUnsaved();
+}
+
+async function deleteQuestion(e,i){
+  e.stopPropagation();if(!await customConfirm('Stergi intrebarea '+(i+1)+'?'))return;
+  editingQuiz.questions.splice(i,1);
+  if(editingQIndex>=editingQuiz.questions.length)editingQIndex=editingQuiz.questions.length-1;
+  renderEditorSidebar();
+  if(editingQIndex>=0)openQuestionEditor(editingQIndex);
+  else document.getElementById('eq-main').innerHTML='<div style="opacity:.3;text-align:center;padding:40px">← Add a question</div>';
+  markUnsaved();
+}
+
+function getTypeName(t){
+  return {single:'Un răspuns',multi:'Mai multe',truefalse:'Adevărat/Fals',slider:'Slider',typeAnswer:'Scrie răspuns',order:'Ordonează',poll:'📊 Sondaj'}[t]||t;
+}
+
+function showSettingsPanel(q){
+  document.getElementById('ed-no-q').style.display='none';
+  var sc=document.getElementById('ed-settings-content');sc.style.display='flex';
+  // Quiz type grid (6 types, excl. poll)
+  var quizTypes=[
+    {k:'single',icon:'◉',lbl:'Single Choice'},
+    {k:'multi',icon:'☑',lbl:'Multiple Choice'},
+    {k:'truefalse',icon:'⇆',lbl:'True / False'},
+    {k:'slider',icon:'⇔',lbl:'Slider'},
+    {k:'typeAnswer',icon:'✍',lbl:'Type Answer'},
+    {k:'order',icon:'↕',lbl:'Arrange'}
+  ];
+  document.getElementById('eds-type-grid').innerHTML=quizTypes.map(function(t){
+    return '<button class="eds-type-btn'+(q.type===t.k?' active':'')+'" onclick="setType(\''+t.k+'\')" data-t="'+t.k+'">'+
+      '<span class="eds-type-icon">'+t.icon+'</span>'+
+      '<span class="eds-type-lbl">'+t.lbl+'</span>'+
+    '</button>';
+  }).join('');
+  // Slido types section (Poll)
+  var slidoSec=document.getElementById('eds-slido-section');
+  var slidoGrid=document.getElementById('eds-slido-grid');
+  if(slidoSec&&slidoGrid){
+    slidoSec.style.display='block';
+    slidoGrid.innerHTML='<button class="eds-type-btn'+(q.type==='poll'?' active':'')+'" onclick="setType(\'poll\')" data-t="poll" style="width:100%;flex-direction:row;justify-content:flex-start;gap:8px;padding:8px 12px">'+
+      '<span class="eds-type-icon">📊</span><span class="eds-type-lbl">Poll</span>'+
+    '</button>';
+  }
+  // Time chips
+  var tl=q.timeLimit||20;
+  document.getElementById('ep-time').value=tl;
+  document.getElementById('eds-time-chips').innerHTML=[5,10,15,20,30,45,60,90,120].map(function(v){
+    return '<button class="eds-chip'+(tl==v?' active':'')+'" data-val="'+v+'" onclick="setQuickVal(\'ep-time\','+v+')">'+v+'s</button>';
+  }).join('');
+  // Points chips
+  var pts=q.points!=null?q.points:1000;
+  document.getElementById('ep-pts').value=pts;
+  document.getElementById('eds-pts-chips').innerHTML=[[0,'None'],[500,'500'],[1000,'1,000'],[2000,'2,000']].map(function(pair){
+    return '<button class="eds-chip'+(pts==pair[0]?' active':'')+'" data-val="'+pair[0]+'" onclick="setQuickVal(\'ep-pts\','+pair[0]+')">'+pair[1]+'</button>';
+  }).join('');
+  // Image
+  document.getElementById('ep-img').value=q.image||'';
+  var prev=document.getElementById('ep-img-prev');
+  if(prev){prev.src=q.image||'';prev.style.display=q.image?'block':'none';}
+  // Explanation
+  document.getElementById('ep-expl').value=q.explanation||'';
+  syncTestModeUI();
+}
+
+function openQuestionEditor(i){
+  editingQIndex=i;var q=editingQuiz.questions[i];
+  renderEditorSidebar();
+  if(window.innerWidth<=768){setEditorTab('edit');}
+  showSettingsPanel(q);
+  document.getElementById('eq-main').innerHTML=
+    '<div class="ed-center-wrap">'+
+      '<div class="qe-badge">'+
+        '<span class="qe-q-label">Question '+(i+1)+'</span>'+
+        '<span class="qe-type-label">'+getTypeName(q.type)+'</span>'+
+      '</div>'+
+      '<textarea class="ep-q-big" id="ep-q" oninput="syncQ()" placeholder="Type your question here...">'+escHtml(q.question||'')+'</textarea>'+
+      '<div id="ep-type-section"></div>'+
+    '</div>';
+  renderTypeSection(q);
+}
+
+function setType(t){
+  const q=editingQuiz.questions[editingQIndex];q.type=t;
+  if(t==='single'){
+    if(!q.answers||!q.answers.length) q.answers=['','','',''];
+    // Always default to first answer correct for single
+    q.correct=[0];
+  }
+  if(t==='multi'){
+    if(!q.answers||!q.answers.length) q.answers=['','','',''];
+    // Default first 2 answers correct for multi
+    q.correct=[0,1];
+  }
+  if(t==='truefalse'){q.correct=true;}
+  if(t==='slider'){q.sliderMin=q.sliderMin||0;q.sliderMax=q.sliderMax||100;q.sliderCorrect=q.sliderCorrect||50;q.sliderStep=q.sliderStep||1;}
+  if(t==='typeAnswer'){if(!q.acceptedAnswers)q.acceptedAnswers=[''];q.correct=q.acceptedAnswers;}
+  if(t==='order'){if(!q.correct||!q.correct.length)q.correct=['','','',''];}
+  if(t==='poll'){
+    if(!q.answers||!q.answers.length) q.answers=['','','',''];
+    q.correct=null;q.points=0;
+    var pEl=document.getElementById('ep-pts');if(pEl){pEl.value=0;updateQuickChips('ep-pts',0);}
+  }
+  document.querySelectorAll('.ep-type-btn,.type-pill,.eds-type-btn').forEach(b=>b.classList.toggle('active',b.dataset.t===t));
+  renderTypeSection(q);markUnsaved();
+}
+
+function renderTypeSection(q){
+  const sec=document.getElementById('ep-type-section');if(!sec)return;const t=q.type;
+  var ansShapes=['△','◇','○','□','⬟','⬡'];
+  var ansLetters=['A','B','C','D','E','F','G','H'];
+
+  // Build a new-style answer card
+  function ansCard(i,val,isCorrect,onInput,onDelete,showCheck){
+    var checkHtml=showCheck
+      ? '<button class="qe-ans-check'+(isCorrect?' on':'')+'" onclick="'+onDelete.replace('del','toggleCorrect('+i+');//')+'toggleCorrect('+i+')" onclick="toggleCorrect('+i+')" title="Mark correct">✓</button>'
+      : '';
+    return '<div class="qe-ans-card qe-ans-'+i+' '+(isCorrect?'is-correct':'')+'" id="ans-row-'+i+'">'+
+      '<div class="qe-ans-icon">'+ansShapes[i]||'●'+'</div>'+
+      '<input class="qe-ans-input" value="'+escHtml(val)+'" placeholder="Answer '+(ansLetters[i]||i+1)+'…" oninput="'+onInput+'">'+
+      (showCheck?'<button class="qe-ans-check'+(isCorrect?' on':'')+'" onclick="toggleCorrect('+i+')" title="Mark correct">✓</button>':'')+
+      '<button class="qe-ans-del" onclick="'+onDelete+'" title="Delete">×</button>'+
+    '</div>';
+  }
+
+  if(t==='single'||t==='multi'){
+    const ans=q.answers||['','','',''],cor=q.correct||[];
+    var hintText=t==='multi'?'Click circles to select all correct answers':'Click the circle to mark the correct answer';
+    sec.innerHTML=
+      '<div class="qe-ans-grid" id="ep-ans-list">'+
+      ans.map(function(a,i){
+        var isC=cor.includes(i);
+        return '<div class="qe-ans-card qe-ans-'+i+' '+(isC?'is-correct':'')+'" id="ans-row-'+i+'">'+
+          '<div class="qe-ans-icon">'+(ansShapes[i]||'●')+'</div>'+
+          '<input class="qe-ans-input" value="'+escHtml(a)+'" placeholder="Answer '+(ansLetters[i]||String(i+1))+'…" oninput="syncAns('+i+',this.value)">'+
+          '<button class="qe-ans-check'+(isC?' on':'')+'" onclick="toggleCorrect('+i+')" title="Mark correct">✓</button>'+
+          '<button class="qe-ans-del" onclick="delAns('+i+')" title="Delete">×</button>'+
+        '</div>';
+      }).join('')+
+      '</div>'+
+      (ans.length<6?'<button class="qe-add-ans" onclick="addAns()">＋ Add answer</button>':'')+
+      '<div class="qe-ans-hint">'+hintText+'</div>';
+
+  } else if(t==='truefalse'){
+    var isTrue=q.correct===true||q.correct===0;
+    sec.innerHTML=
+      '<div style="display:flex;gap:12px;margin-top:8px">'+
+      '<button id="_tft" onclick="setTF(true)" style="flex:1;padding:22px 16px;border-radius:14px;border:2px solid '+(isTrue?'#46D39A':'rgba(255,255,255,.1)')+';background:'+(isTrue?'rgba(70,211,154,.12)':'rgba(255,255,255,.04)')+';color:'+(isTrue?'#46D39A':'rgba(255,255,255,.55)')+';font-size:16px;font-weight:700;cursor:pointer;transition:all .2s;font-family:\'Inter\',sans-serif">✓ True</button>'+
+      '<button id="_tff" onclick="setTF(false)" style="flex:1;padding:22px 16px;border-radius:14px;border:2px solid '+(!isTrue?'#EF5350':'rgba(255,255,255,.1)')+';background:'+(!isTrue?'rgba(229,57,53,.1)':'rgba(255,255,255,.04)')+';color:'+(!isTrue?'#EF5350':'rgba(255,255,255,.55)')+';font-size:16px;font-weight:700;cursor:pointer;transition:all .2s;font-family:\'Inter\',sans-serif">✗ False</button>'+
+      '</div>';
+
+  } else if(t==='slider'){
+    var inStyle='background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:9px;padding:10px 12px;font-size:15px;font-weight:700;color:#fff;outline:none;width:100%;font-family:"Inter",sans-serif';
+    var lbl='font-size:11px;font-weight:700;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px;font-family:"Space Grotesk",sans-serif';
+    sec.innerHTML=
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">'+
+      '<div><div style="'+lbl+'">Min</div><input type="number" id="sl-min" value="'+(q.sliderMin||0)+'" oninput="syncSlider()" style="'+inStyle+'"></div>'+
+      '<div><div style="'+lbl+'">Max</div><input type="number" id="sl-max" value="'+(q.sliderMax||100)+'" oninput="syncSlider()" style="'+inStyle+'"></div>'+
+      '<div><div style="'+lbl+'">Correct value</div><input type="number" id="sl-cor" value="'+(q.sliderCorrect||50)+'" oninput="syncSlider()" style="'+inStyle+';border-color:rgba(70,211,154,.4)"></div>'+
+      '<div><div style="'+lbl+'">Step</div><input type="number" id="sl-step" value="'+(q.sliderStep||1)+'" min="1" oninput="syncSlider()" style="'+inStyle+'"></div>'+
+      '</div>'+
+      '<div style="margin-top:14px;background:rgba(255,255,255,.05);border-radius:10px;height:8px;overflow:hidden"><div style="height:8px;width:50%;background:linear-gradient(90deg,hsl(265,80%,55%),hsl(265,80%,70%));border-radius:10px;transition:width .3s"></div></div>';
+
+  } else if(t==='typeAnswer'){
+    const acc=q.acceptedAnswers||q.correct||[''];
+    var inS='background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:9px;padding:10px 12px;font-size:14px;font-weight:500;color:#fff;outline:none;flex:1;font-family:"Inter",sans-serif';
+    sec.innerHTML=
+      '<div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;font-family:\'Space Grotesk\',sans-serif">Accepted answers (case-insensitive)</div>'+
+      '<div id="ep-acc-list" style="display:flex;flex-direction:column;gap:8px">'+
+      acc.map(function(a,i){
+        return '<div style="display:flex;align-items:center;gap:8px">'+
+          '<input style="'+inS+'" value="'+escHtml(a)+'" placeholder="Accepted answer '+(i+1)+'…" oninput="syncAcc('+i+',this.value)">'+
+          '<button class="qe-ans-del" onclick="delAcc('+i+')" style="font-size:16px;width:22px;height:22px">×</button></div>';
+      }).join('')+
+      '</div>'+
+      '<button class="qe-add-ans" style="margin-top:10px" onclick="addAcc()">＋ Add accepted answer</button>';
+
+  } else if(t==='order'){
+    const items=q.correct||['','',''];
+    var inS='background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:9px;padding:10px 12px;font-size:14px;font-weight:500;color:#fff;outline:none;flex:1;font-family:"Inter",sans-serif';
+    sec.innerHTML=
+      '<div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;font-family:\'Space Grotesk\',sans-serif">Correct order (top = first)</div>'+
+      '<div id="ep-order-list" style="display:flex;flex-direction:column;gap:8px">'+
+      items.map(function(item,i){
+        return '<div style="display:flex;align-items:center;gap:8px">'+
+          '<div style="width:24px;height:24px;border-radius:7px;background:rgba(138,75,240,.3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;color:hsl(265,80%,78%);font-family:\'Inter\',sans-serif">'+(i+1)+'</div>'+
+          '<input style="'+inS+'" value="'+escHtml(item)+'" placeholder="Item '+(i+1)+'…" oninput="syncOrder('+i+',this.value)">'+
+          '<button class="qe-ans-del" onclick="delOrder('+i+')" style="font-size:16px;width:22px;height:22px">×</button></div>';
+      }).join('')+
+      '</div>'+
+      '<button class="qe-add-ans" style="margin-top:10px" onclick="addOrder()">＋ Add item</button>';
+
+  } else if(t==='poll'){
+    const ans=q.answers||['','','',''];
+    sec.innerHTML=
+      '<div style="font-size:11px;font-weight:700;margin-bottom:12px;background:rgba(138,75,240,.1);border:1px solid rgba(138,75,240,.25);border-radius:10px;padding:9px 13px;color:rgba(200,160,255,.85);font-family:\'Inter\',sans-serif">📊 Poll — no correct answer. Live vote distribution shown on host screen.</div>'+
+      '<div class="qe-ans-grid" id="ep-ans-list">'+
+      ans.map(function(a,i){
+        return '<div class="qe-ans-card qe-ans-'+i+'" id="poll-row-'+i+'">'+
+          '<div class="qe-ans-icon">📊</div>'+
+          '<input class="qe-ans-input" value="'+escHtml(a)+'" placeholder="Option '+(ansLetters[i]||String(i+1))+'…" oninput="syncPollAns('+i+',this.value)">'+
+          '<button class="qe-ans-del" onclick="delPollAns('+i+')" title="Delete">×</button>'+
+        '</div>';
+      }).join('')+
+      '</div>'+
+      (ans.length<6?'<button class="qe-add-ans" onclick="addPollAns()">＋ Add option</button>':'');
+  }
+}
+
+function syncQ(){
+  if(editingQIndex<0||!editingQuiz)return;
+  const q=editingQuiz.questions[editingQIndex];
+  var qEl=document.getElementById('ep-q'),imgEl=document.getElementById('ep-img'),tEl=document.getElementById('ep-time'),pEl=document.getElementById('ep-pts'),eEl=document.getElementById('ep-expl');
+  if(qEl) q.question=qEl.value;
+  if(imgEl){q.image=imgEl.value;const p=document.getElementById('ep-img-prev');if(p){p.src=q.image;p.style.display=q.image?'block':'none';}}
+  if(tEl){var tv=parseInt(tEl.value);if(!isNaN(tv)&&tv>0){q.timeLimit=tv;updateQuickChips('ep-time',tv);}}
+  if(pEl){var pv=parseInt(pEl.value);if(!isNaN(pv)&&pv>=0){q.points=pv;updateQuickChips('ep-pts',pv);}}
+  if(eEl) q.explanation=eEl.value;
+  // Update sidebar title
+  var titleEl=document.querySelector('.ed-q-item.active .ed-q-title');
+  if(titleEl) titleEl.textContent=q.question||'Fără titlu';
+  markUnsaved();
+}
+function setQuickVal(inputId,val){
+  var el=document.getElementById(inputId);if(!el)return;
+  el.value=val;syncQ();
+  // Update active chip highlight (works for both .ep-chip and .ep-qchip)
+  var parent=el.parentElement;
+  if(parent){
+    parent.querySelectorAll('.ep-chip,.ep-qchip').forEach(function(c){
+      var cVal=Number(c.getAttribute('data-val')!=null?c.getAttribute('data-val'):c.dataset.val);
+      c.classList.toggle('active', cVal===Number(val));
+    });
+  }
+}
+function updateQuickChips(inputId,val){
+  // New-style static right panel chips
+  var chipId=(inputId==='ep-time')?'eds-time-chips':(inputId==='ep-pts')?'eds-pts-chips':null;
+  if(chipId){
+    var cc=document.getElementById(chipId);
+    if(cc){cc.querySelectorAll('.eds-chip').forEach(function(c){c.classList.toggle('active',Number(c.dataset.val)===val);});}
+  }
+  // Legacy chips (old two-col layout)
+  var el=document.getElementById(inputId);if(!el)return;
+  var wrap=el.closest('.ep-quick-input')||el.closest('.ep-side-section')||el.parentElement;if(!wrap)return;
+  wrap.querySelectorAll('.ep-chip,.ep-qchip').forEach(function(c){
+    var cVal=parseInt(c.getAttribute('data-val')||c.textContent);
+    c.classList.toggle('active',cVal===val);
+  });
+}
+function toggleEditorSettings(){
+  var body=document.getElementById('eq-settings-body'),arrow=document.getElementById('settings-arrow');
+  if(!body)return;
+  var isOpen=body.style.display!=='none';
+  body.style.display=isOpen?'none':'flex';
+  if(arrow)arrow.textContent=isOpen?'▾':'▴';
+}
+function syncAns(i,v){editingQuiz.questions[editingQIndex].answers[i]=v;markUnsaved();}
+function toggleCorrect(i){
+  const q=editingQuiz.questions[editingQIndex];
+  if(q.type==='single'){
+    q.correct=[i];
+  } else {
+    // multi: enforce minimum 2 correct
+    const c=q.correct||[];
+    const idx=c.indexOf(i);
+    if(idx===-1){
+      c.push(i);
+    } else {
+      if(c.length<=2){ alert('Multi-choice trebuie să aibă minim 2 răspunsuri corecte.'); return; }
+      c.splice(idx,1);
+    }
+    q.correct=c;
+  }
+  renderTypeSection(q);markUnsaved();
+}
+function addAns(){const q=editingQuiz.questions[editingQIndex];q.answers=(q.answers||[]).concat('');renderTypeSection(q);markUnsaved();}
+function delAns(i){const q=editingQuiz.questions[editingQIndex];q.answers.splice(i,1);q.correct=(q.correct||[]).filter(c=>c!==i).map(c=>c>i?c-1:c);renderTypeSection(q);markUnsaved();}
+function setTF(v){const q=editingQuiz.questions[editingQIndex];q.correct=v;renderTypeSection(q);markUnsaved();}
+function syncSlider(){const q=editingQuiz.questions[editingQIndex];q.sliderMin=parseFloat(document.getElementById('sl-min').value)||0;q.sliderMax=parseFloat(document.getElementById('sl-max').value)||100;q.sliderCorrect=parseFloat(document.getElementById('sl-cor').value)||50;q.sliderStep=parseFloat(document.getElementById('sl-step').value)||1;markUnsaved();}
+function syncAcc(i,v){const q=editingQuiz.questions[editingQIndex];q.acceptedAnswers=q.acceptedAnswers||[''];q.acceptedAnswers[i]=v;q.correct=q.acceptedAnswers;markUnsaved();}
+function addAcc(){const q=editingQuiz.questions[editingQIndex];q.acceptedAnswers=(q.acceptedAnswers||[]).concat('');q.correct=q.acceptedAnswers;renderTypeSection(q);markUnsaved();}
+function delAcc(i){const q=editingQuiz.questions[editingQIndex];q.acceptedAnswers.splice(i,1);q.correct=q.acceptedAnswers;renderTypeSection(q);markUnsaved();}
+function syncOrder(i,v){editingQuiz.questions[editingQIndex].correct[i]=v;markUnsaved();}
+function addOrder(){const q=editingQuiz.questions[editingQIndex];q.correct=(q.correct||[]).concat('');renderTypeSection(q);markUnsaved();}
+function delOrder(i){const q=editingQuiz.questions[editingQIndex];q.correct.splice(i,1);renderTypeSection(q);markUnsaved();}
+// ── Poll helpers ──────────────────────────────────────────────────────────────
+function syncPollAns(i,v){editingQuiz.questions[editingQIndex].answers[i]=v;markUnsaved();}
+function addPollAns(){const q=editingQuiz.questions[editingQIndex];q.answers=(q.answers||[]).concat('');renderTypeSection(q);markUnsaved();}
+function delPollAns(i){const q=editingQuiz.questions[editingQIndex];q.answers.splice(i,1);renderTypeSection(q);markUnsaved();}
+// ── CSV Import ────────────────────────────────────────────────────────────────
+function parseCSVLine(line){
+  var cols=[],cur='',inQ=false;
+  for(var i=0;i<line.length;i++){
+    var ch=line[i];
+    if(ch==='"'){inQ=!inQ;}
+    else if((ch===','||ch===';')&&!inQ){cols.push(cur.trim());cur='';}
+    else cur+=ch;
+  }
+  cols.push(cur.trim());
+  return cols;
+}
+function importCSV(input){
+  var file=input.files[0];if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var lines=e.target.result.split(/\r?\n/).filter(function(l){return l.trim();});
+    var imported=0;
+    lines.forEach(function(line,idx){
+      if(idx===0&&/^(question|intrebare|întrebare)/i.test(line.split(/[,;]/)[0]))return;
+      var cols=parseCSVLine(line);
+      if(cols.length<2)return;
+      var question=cols[0];if(!question)return;
+      var answers=[],correct=[0],timeLimit=20,points=1000;
+      var last=cols[cols.length-1];
+      // Detect: Q, A1, A2, A3, A4, CorrectIndex
+      if(cols.length>=3&&/^\d+$/.test(last)&&parseInt(last)<cols.length-2){
+        answers=cols.slice(1,cols.length-1);
+        correct=[parseInt(last)];
+      } else if(cols.length>=3&&/^\d+$/.test(last)&&parseInt(last)===0){
+        answers=cols.slice(1,cols.length-1);correct=[0];
+      } else {
+        answers=cols.slice(1);correct=[0];
+      }
+      answers=answers.filter(function(a){return a;});
+      if(!answers.length)return;
+      if(!editingQuiz)return;
+      editingQuiz.questions.push({question:question,type:'single',answers:answers,correct:correct,timeLimit:timeLimit,points:points});
+      imported++;
+    });
+    input.value='';
+    if(imported>0){renderEditorSidebar();if(editingQuiz.questions.length>0)openQuestionEditor(editingQuiz.questions.length-1);markUnsaved();showToast('✅ '+imported+' întrebări importate!');}
+    else showToast('❌ Niciun rând valid în CSV.','#e21b3c');
+  };
+  reader.readAsText(file,'UTF-8');
+}
+
+function downloadSampleCSV(){
+  var rows=[
+    'Întrebare,Răspuns A,Răspuns B,Răspuns C,Răspuns D,Index corect (0=A)',
+    'Care este capitala Franței?,Paris,Berlin,Madrid,Roma,0',
+    'Cât face 2+2?,3,4,5,6,1',
+    'Cel mai mare ocean?,Atlantic,Pacific,Indian,Arctic,1',
+    'Ce culoare are cerul?,Roșu,Verde,Albastru,Galben,2'
+  ];
+  var blob=new Blob([rows.join('\n')],{type:'text/csv;charset=utf-8;'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='model-quiz.csv';a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function saveQuiz(){
+  editingQuiz.name=document.getElementById('eq-quiz-name').value||'Untitled';
+  const method=editingQuiz.id?'PUT':'POST';
+  const url=editingQuiz.id?'/api/quizzes/'+editingQuiz.id:'/api/quizzes';
+  const res=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(editingQuiz)});
+  const saved=await res.json();editingQuiz.id=saved.id;unsaved=false;
+  document.getElementById('unsaved-dot').classList.add('hidden');return saved;
+}
+
+async function saveAndHost(){
+  if(!editingQuiz.questions.length){alert('Add at least one question first.');return;}
+  const saved=await saveQuiz();currentQuizId=saved.id;currentQuizQuestions=saved.questions;showPlaySettings();
+}
+
+// ── Lobby ──────────────────────────────────────────────────────────────────
+function hostQuiz(id){
+  fetch('/api/quizzes').then(r=>r.json()).then(quizzes=>{
+    const q=quizzes.find(x=>x.id===id);
+    if(!q||!q.questions.length){alert('Quiz is empty — add questions first.');return;}
+    currentQuizId=id;currentQuizQuestions=q.questions;editingQuiz=q;showPlaySettings();
+  });
+}
+
+function showPlaySettings(){
+  document.getElementById('custom-pin-input').value='';
+  document.getElementById('custom-pin-error').textContent='';
+  document.getElementById('play-settings-modal').style.display='flex';
+  setTimeout(function(){document.getElementById('custom-pin-input').focus();},100);
+}
+function closePlaySettings(){
+  document.getElementById('play-settings-modal').style.display='none';
+}
+function launchWithSettings(){
+  var cp=document.getElementById('custom-pin-input').value.trim().replace(/\D/g,'');
+  closePlaySettings();
+  hostGame(currentQuizQuestions,cp||null);
+}
+
+function hostGame(questions,customPin){
+  var qs=JSON.parse(JSON.stringify(questions));
+  if(editingQuiz&&editingQuiz.shuffleQuestions){
+    for(var _i=qs.length-1;_i>0;_i--){var _j=Math.floor(Math.random()*(_i+1));var _t=qs[_i];qs[_i]=qs[_j];qs[_j]=_t;}
+  }
+  if(editingQuiz&&editingQuiz.shuffleAnswers){
+    qs=qs.map(function(q){
+      if(q.type!=='single'&&q.type!=='multi')return q;
+      var imap=q.answers.map(function(_,i){return i;});
+      for(var _i=imap.length-1;_i>0;_i--){var _j=Math.floor(Math.random()*(_i+1));var _t=imap[_i];imap[_i]=imap[_j];imap[_j]=_t;}
+      var nA=imap.map(function(i){return q.answers[i];});
+      var rev={};imap.forEach(function(old,ni){rev[old]=ni;});
+      var nC=Array.isArray(q.correct)?q.correct.map(function(c){return rev[c];}):rev[q.correct];
+      return Object.assign({},q,{answers:nA,correct:nC});
+    });
+  }
+  socket.emit('host:create',{quiz:qs,quizId:currentQuizId||null,isTestMode:!!(editingQuiz&&editingQuiz.isTestMode),gradingScale:(editingQuiz&&editingQuiz.gradingScale)||'0-10',showReveal:!!(editingQuiz&&editingQuiz.showReveal),customPin:customPin||null},function(_r){
+    if(_r.error){showPlaySettings();document.getElementById('custom-pin-error').textContent=_r.error;return;}
+    var pin=_r.pin;
+    currentPin=pin;
+    var playUrl=window.location.origin+'/play';
+    document.getElementById('lobby-pin').textContent=pin;
+    document.getElementById('lobby-url').textContent=playUrl;
+    var qrEl=document.getElementById('lobby-qr');
+    if(qrEl){qrEl.src='https://api.qrserver.com/v1/create-qr-code/?size=120x120&data='+encodeURIComponent(playUrl);qrEl.style.display='block';}
+    var qrHint=document.getElementById('lobby-qr-hint');
+    if(qrHint)qrHint.textContent='Scaneaza pentru a intra';
+    document.getElementById('lobby-quiz-name').textContent=editingQuiz?.name||'Quiz';
+    document.getElementById('lobby-players-list').innerHTML='';
+    document.getElementById('lobby-count').textContent='(0)';
+    document.getElementById('lobby-start-btn').disabled=true;
+    showScreen('lobby-screen');
+    startLobbyMusic();
+  });
+}
+
+function goToLobbyAgain(){if(currentQuizQuestions.length)hostGame(currentQuizQuestions);}
+function editCurrentQuiz(){if(currentQuizId)openQuizEditor(currentQuizId);}
+
+socket.on('lobby:update',players=>{
+  SFX.join();
+  const list=document.getElementById('lobby-players-list');if(!list)return;
+  list.innerHTML=players.map(p=>'<div class="lobby-chip"><span style="font-size:20px">'+p.avatar+'</span><span>'+escHtml(p.name)+'</span></div>').join('');
+  const cnt=document.getElementById('lobby-count');if(cnt)cnt.textContent=players.length;
+  const btn=document.getElementById('lobby-start-btn');if(btn)btn.disabled=players.length<1;
+});
+
+function startGame(){socket.emit('host:start');}
+
+// ── Game: question ─────────────────────────────────────────────────────────
+socket.on('game:starting', () => { stopLobbyMusic(); runHostCountdown(null); });
+
+socket.on('game:question',q=>{
+  currentQData=q;isLastQ=q.index===q.total-1;
+  document.getElementById('g-qnum').textContent='Q '+(q.index+1)+' / '+q.total;
+  document.getElementById('g-pts').textContent=q.points+' pts';
+  const img=document.getElementById('g-q-img');
+  if(q.image){img.src=q.image;img.style.display='block';}else img.style.display='none';
+  document.getElementById('g-q-text').textContent=q.question;
+  const typeNames={single:'Single choice',multi:'Multi select',truefalse:'True / False',slider:'Slider',typeAnswer:'Type answer',order:'Order',poll:'📊 Sondaj / Poll'};
+  document.getElementById('g-q-type').textContent=typeNames[q.type]||q.type;
+  renderHostAnswers(q);
+  updateTimer(q.timeLimit,q.timeLimit);
+  document.getElementById('g-ans-count').textContent='0 / ?';
+  document.getElementById('g-ans-fill').style.width='0%';
+  document.getElementById('ans-count-bar').style.display='flex';
+  document.getElementById('dist-section').style.display='none';
+  document.getElementById('dist-section').innerHTML='';
+  document.getElementById('reveal-overlay').classList.remove('open');
+  showScreen('game-screen');
+});
+
+function renderHostAnswers(q){
+  const wrap=document.getElementById('g-ans-wrap');
+  if(q.type==='single'||q.type==='multi'||q.type==='poll'){
+    wrap.innerHTML='<div class="host-ans-grid">'+
+      (q.answers||[]).map((a,i)=>{const c=COLORS[i]||COLORS[0];return '<div class="host-ans-btn" id="hab-'+i+'" style="background:'+c.bg+'"><span class="host-ans-icon">'+(q.type==='poll'?'📊':c.icon)+'</span><span class="host-ans-text">'+escHtml(a)+'</span></div>';}).join('')+'</div>';
+  } else if(q.type==='truefalse'){
+    wrap.innerHTML='<div class="host-tf-grid"><div class="host-tf-btn" id="htf-true" style="background:#46D39A;color:#0f0f1a"><span>✅</span><span>True</span></div><div class="host-tf-btn" id="htf-false" style="background:#e21b3c"><span>❌</span><span>False</span></div></div>';
+  } else if(q.type==='slider'){
+    wrap.innerHTML='<div class="host-slider-wrap"><div style="display:flex;justify-content:space-between;opacity:.6;font-weight:700"><span>'+q.sliderMin+'</span><span style="font-size:20px;color:#fff;font-weight:900">?</span><span>'+q.sliderMax+'</span></div><input type="range" min="'+q.sliderMin+'" max="'+q.sliderMax+'" step="'+q.sliderStep+'" value="'+Math.round((q.sliderMin+q.sliderMax)/2)+'" disabled style="accent-color:#46D39A;width:100%"></div>';
+  } else if(q.type==='typeAnswer'){
+    wrap.innerHTML='<div style="text-align:center;padding:20px 18px;font-size:1.1rem;font-weight:700;opacity:.6">Players type their answer…</div>';
+  } else if(q.type==='order'){
+    wrap.innerHTML='<div style="text-align:center;padding:20px 18px;font-size:1.1rem;font-weight:700;opacity:.6">Players order the items…</div>';
+  } else wrap.innerHTML='';
+}
+
+socket.on('game:tick',t=>{
+  if(!currentQData)return;
+  updateTimer(t,currentQData.timeLimit||20);
+  if(t>0 && t<=5) SFX.warn();
+});
+
+function updateTimer(t,max){
+  const r=23,circ=2*Math.PI*r,frac=t/max;
+  const color=frac>.5?'#46D39A':frac>.25?'#f5c518':'#e21b3c';
+  document.getElementById('g-timer-ring').style.strokeDashoffset=circ*(1-frac);
+  document.getElementById('g-timer-ring').style.stroke=color;
+  document.getElementById('g-timer-text').textContent=Math.ceil(t);
+  document.getElementById('g-progress').style.width=(frac*100)+'%';
+  document.getElementById('g-progress').style.background=color;
+}
+
+socket.on('host:answerCount',({count,total})=>{
+  document.getElementById('g-ans-count').textContent=count+' / '+total;
+  document.getElementById('g-ans-fill').style.width=(total>0?count/total*100:0)+'%';
+});
+
+socket.on('host:pollUpdate',({distribution,answers,count,total})=>{
+  var wrap=document.getElementById('g-ans-wrap');if(!wrap)return;
+  var colors=['#e53935','#1E88E5','#F9A825','#43A047','#8E24AA','#00ACC1','#FB8C00','#D81B60'];
+  var html='<div class="poll-live-wrap">';
+  (answers||[]).forEach(function(label,i){
+    var cnt=distribution[String(i)]||0;
+    var pct=total>0?Math.round(cnt/total*100):0;
+    var col=colors[i]||'#aaa';
+    html+='<div class="poll-live-row">'+
+      '<div class="poll-live-label">'+escHtml(label)+'</div>'+
+      '<div class="poll-live-bar">'+
+        '<div class="poll-live-fill" id="plf-'+i+'" style="width:'+pct+'%;background:'+col+'">'+
+          '<span class="poll-live-pct">'+(pct>0?pct+'%':'')+'</span>'+
+        '</div>'+
+      '</div>'+
+      '<span class="poll-live-count">'+cnt+'</span>'+
+    '</div>';
+  });
+  html+='</div>';
+  wrap.innerHTML=html;
+});
+
+// ── Reveal ─────────────────────────────────────────────────────────────────
+socket.on('game:reveal',({correct,sliderCorrect,leaderboard:lb,answerCount,totalPlayers:tp,correctCount,distribution,answers,explanation,question:revealQ,qType,questionIdx,totalQuestions,isTestMode:_rIT,showReveal:_rSR})=>{
+  leaderboard=lb;
+  var _tm=!!_rIT,_sr=!!_rSR;
+  document.getElementById('ans-count-bar').style.display='none';
+  document.getElementById('lb-qinfo').textContent='Q'+(questionIdx+1)+' / '+totalQuestions;
+  document.getElementById('lb-next-btn').textContent=isLastQ?(_tm?'Finalizează Testul 📋':'See Final Results 🏆'):(_tm?'Întrebarea Următoare →':'Next Question →');
+  var _lqc=document.getElementById('lb-question-ctx');if(_lqc)_lqc.textContent=revealQ?'❓ '+revealQ:'';
+  var _cc=document.getElementById('rv-correct-count'),_exp=document.getElementById('rv-explanation'),_ds=document.getElementById('dist-section');
+  if(_tm&&!_sr){
+    if(_ds)_ds.innerHTML='<div style="text-align:center;padding:20px;opacity:.25;font-size:13px">⏸ Răspunsurile nu sunt afișate în mod test</div>';
+    document.getElementById('rv-sub').textContent=(answerCount||0)+' / '+tp+' au răspuns';
+    if(_cc)_cc.style.display='none';if(_exp)_exp.style.display='none';
+  }else{
+    highlightCorrect(qType,correct,sliderCorrect);
+    renderDist(qType,distribution,answers,correct,answerCount||tp,tp);
+    document.getElementById('rv-sub').textContent=(answerCount||0)+' / '+tp+' au răspuns';
+    if(_cc){
+      if(qType==='poll'){_cc.textContent='📊 Sondaj — distribuția voturilor';_cc.style.display='block';}
+      else{_cc.textContent=(correctCount||0)+' / '+tp+' au răspuns corect ✓';_cc.style.display='block';}
+    }
+    if(_exp){if(explanation){_exp.textContent='💡 '+explanation;_exp.style.display='block';}else{_exp.style.display='none';}}
+  }
+  // If showReveal is OFF, skip overlay and go straight to leaderboard
+  if (!_sr) {
+    goToLeaderboard();
+    return;
+  }
+  document.getElementById('reveal-overlay').classList.add('open');
+  SFX.reveal();
+});
+
+function highlightCorrect(type,correct,sliderCorrect){
+  if(type==='poll'){return;} // polls have no correct answer
+  if(type==='single'||type==='multi'){
+    document.querySelectorAll('.host-ans-btn').forEach((b,i)=>{
+      const isCor=Array.isArray(correct)?correct.includes(i):correct===i;
+      b.style.opacity=isCor?'1':'0.3';
+      if(isCor){const ch=document.createElement('span');ch.className='host-ans-check';ch.textContent='✓';b.appendChild(ch);}
+    });
+  } else if(type==='truefalse'){
+    const trueIsCorrect=correct===true||correct===0||(Array.isArray(correct)&&(correct.includes(true)||correct.includes(0)));
+    const t=document.getElementById('htf-true'),f=document.getElementById('htf-false');
+    if(t)t.style.opacity=trueIsCorrect?'1':'0.3';
+    if(f)f.style.opacity=(!trueIsCorrect)?'1':'0.3';
+  } else if(type==='slider'){
+    const wrap=document.getElementById('g-ans-wrap');
+    if(wrap)wrap.innerHTML='<div class="host-slider-wrap"><div style="text-align:center;font-size:1.2rem;font-weight:900;color:#46D39A">✓ Correct: '+sliderCorrect+'</div><input type="range" min="'+currentQData.sliderMin+'" max="'+currentQData.sliderMax+'" value="'+sliderCorrect+'" disabled style="accent-color:#46D39A;width:100%"></div>';
+  }
+}
+
+function renderDist(type,dist,answers,correct,answered,total){
+  const sec=document.getElementById('dist-section');sec.innerHTML='';
+  let items=[];
+  if(type==='single'||type==='multi'){
+    items=(answers||[]).map((label,i)=>({key:String(i),label,color:(COLORS[i]||COLORS[0]).bg,icon:(COLORS[i]||COLORS[0]).icon,isCor:Array.isArray(correct)?correct.includes(i):correct===i}));
+  } else if(type==='poll'){
+    // Poll: same display as single but no correct answer highlighting
+    items=(answers||[]).map((label,i)=>({key:String(i),label,color:(COLORS[i]||COLORS[0]).bg,icon:'📊',isCor:false}));
+  } else if(type==='truefalse'){
+    const tCor=correct===true||correct===0||(Array.isArray(correct)&&(correct.includes(true)||correct.includes(0)));
+    items=[{key:'true',label:'True',color:'#46D39A',icon:'✅',isCor:tCor},{key:'false',label:'False',color:'#e21b3c',icon:'❌',isCor:!tCor}];
+  } else return;
+  sec.style.display='flex';
+  items.forEach(({key,label,color,icon,isCor},idx)=>{
+    const cnt=dist[key]||0,pct=total>0?Math.round(cnt/total*100):0;
+    const row=document.createElement('div');row.className='dist-row';
+    row.innerHTML='<span class="dist-icon">'+icon+'</span><span class="dist-label">'+escHtml(label)+'</span>'+
+      '<div class="dist-bar-bg"><div class="dist-bar-fill'+(isCor?' correct':'')+'" id="dbf-'+idx+'" style="background:'+color+'">'+
+        '<span class="dist-pct" id="dpc-'+idx+'">0%</span></div></div>'+
+      '<span class="dist-count">'+cnt+'</span><span class="dist-check">'+(isCor?'✅':'')+'</span>';
+    sec.appendChild(row);
+    setTimeout(()=>{
+      const f=document.getElementById('dbf-'+idx),p=document.getElementById('dpc-'+idx);
+      if(f)f.style.width=Math.max(pct>0?8:0,pct)+'%';
+      if(p)p.textContent=pct+'%';
+    },200+idx*150);
+  });
+}
+
+// ── Auto-advance to leaderboard ────────────────────────────────────────────
+function skipToLeaderboard(){ goToLeaderboard(); }
+
+function goToLeaderboard(){
+  document.getElementById('reveal-overlay').classList.remove('open');
+  showLeaderboard(leaderboard);
+}
+
+// ── Leaderboard ────────────────────────────────────────────────────────────
+function showLeaderboard(lb){
+  leaderboard=lb;
+  document.getElementById('lb-body').innerHTML=lb.slice(0,12).map((p,i)=>{
+    const ch=p.change===null?'<span class="lb-chg-up" style="color:#a64dff;font-size:10px">NEW</span>'
+      :p.change>0?'<span class="lb-chg-up">↑'+p.change+'</span>'
+      :p.change<0?'<span class="lb-chg-dn">↓'+Math.abs(p.change)+'</span>'
+      :'<span class="lb-chg-eq">—</span>';
+    return '<div class="lb-row" style="background:'+(i===0?'rgba(255,215,0,.1)':'rgba(255,255,255,.05)')+';animation-delay:'+(i*.07)+'s">'+
+      '<span class="lb-rank">'+(MEDALS[i]||i+1)+'</span>'+
+      '<span style="font-size:18px">'+(p.avatar||'🎮')+'</span>'+
+      '<span style="flex:1;font-size:14px;font-weight:700">'+escHtml(p.name)+'</span>'+
+      ch+'<span class="lb-score" id="lbs-'+i+'">0</span></div>';
+  }).join('');
+  setTimeout(()=>{
+    lb.slice(0,12).forEach((p,i)=>{const el=document.getElementById('lbs-'+i);if(el)animCountUp(el,prevLBScores[p.name]||0,p.score,2000);});
+    lb.forEach(p=>{prevLBScores[p.name]=p.score;});
+  },150);
+  showScreen('lb-screen');
+}
+
+function nextQuestion(){SFX.nextQ();socket.emit('host:next');}
+
+// ── Podium ─────────────────────────────────────────────────────────────────
+socket.on('game:finished',({leaderboard:lb,testMode:_ft})=>{leaderboard=lb;showPodium(lb,!!_ft);});
+
+function showPodium(lb,testMode){
+  showScreen('podium-screen');
+  const stage=document.getElementById('podium-stage');stage.innerHTML='';
+  document.getElementById('pod-full-lb').style.display='none';
+  document.getElementById('pod-btns').style.display='none';
+  if(testMode){
+    stage.innerHTML='<div style="text-align:center;padding:32px 16px"><div style="font-size:52px;margin-bottom:12px">📋</div><div style="font-size:22px;font-weight:900;margin-bottom:6px">Test completat!</div><div style="font-size:13px;opacity:.4">'+lb.length+' elevi au finalizat</div></div>';
+    setTimeout(function(){
+      var fl=document.getElementById('pod-full-lb');
+      fl.innerHTML='<div style="font-size:.7rem;font-weight:700;opacity:.35;text-align:center;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Rezultate (doar profesor)</div>'+lb.map(function(x,i){return '<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(255,255,255,.05);border-radius:8px;margin-bottom:4px;font-weight:700"><span style="min-width:22px;font-size:12px;opacity:.4">'+(i+1)+'</span><span style="font-size:18px">'+(x.avatar||'🎮')+'</span><span style="flex:1;font-size:13px">'+escHtml(x.name)+'</span>'+(x.grade!=null?'<span style="color:#46D39A;font-weight:900;font-size:15px;margin-right:4px">'+x.grade+'</span>':'')+'<span style="color:#FFD700;font-size:12px;opacity:.6">'+x.score.toLocaleString()+'p</span></div>';}).join('');
+      fl.style.display='block';
+      var btns=document.getElementById('pod-btns');btns.style.display='flex';btns.style.flexWrap='wrap';
+    },600);return;
+  }
+  const cfg=[{idx:1,place:2,medal:'🥈',color:'#c0c0c0'},{idx:0,place:1,medal:'🥇',color:'#ffd700'},{idx:2,place:3,medal:'🥉',color:'#cd7f32'}];
+  const heights={1:110,2:75,3:55};
+  cfg.forEach(({idx,place,medal,color})=>{
+    const p=lb[idx];const slot=document.createElement('div');slot.className='pod-slot place-'+place;
+    if(p){
+      slot.innerHTML='<div class="pod-card" style="border-color:'+color+'">'+
+        '<div class="pod-medal">'+medal+'</div>'+
+        '<div style="font-size:.65rem;font-weight:700;color:'+color+';text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">'+(place===1?'Winner':place===2?'2nd Place':'3rd Place')+'</div>'+
+        '<div class="pod-name">'+(p.avatar||'🎮')+' '+escHtml(p.name)+'</div>'+
+        '<div class="pod-pts" style="color:'+color+'">'+p.score.toLocaleString()+' pts</div>'+
+        '</div><div class="pod-block" style="height:'+heights[place]+'px"><span style="font-size:1.6rem;font-weight:900;color:rgba(255,255,255,.5)">'+place+'</span></div>';
+    } else {
+      slot.innerHTML='<div class="pod-card" style="opacity:.15"><div class="pod-medal">—</div></div><div class="pod-block" style="height:'+heights[place]+'px;background:#222"></div>';
+    }
+    stage.appendChild(slot);
+    setTimeout(()=>{
+      slot.classList.add('show');
+      if(place===1){
+        launchConfetti();
+        setTimeout(()=>{
+          const fullLb=document.getElementById('pod-full-lb');
+          fullLb.innerHTML='<div style="font-size:.8rem;font-weight:700;opacity:.45;text-align:center;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Full Leaderboard</div>'+
+            lb.map((x,i)=>'<div style="display:flex;align-items:center;gap:9px;padding:8px 12px;background:rgba(255,255,255,.05);border-radius:9px;margin-bottom:5px;font-weight:700">'+
+              '<span style="min-width:26px;font-size:.9rem">'+(MEDALS[i]||i+1)+'</span>'+
+              '<span>'+(x.avatar||'🎮')+'</span><span style="flex:1;font-size:13px">'+escHtml(x.name)+'</span>'+
+              '<span style="color:#FFD700;font-size:13px">'+x.score.toLocaleString()+'</span></div>').join('');
+          fullLb.style.display='block';
+          const btns=document.getElementById('pod-btns');
+          btns.style.display='flex';btns.style.flexWrap='wrap';
+        },1500);
+      }
+    },place===1?2500:100);
+  });
+}
+
+function launchConfetti(){
+  const cv=document.getElementById('confetti-cv'),ctx=cv.getContext('2d');
+  cv.width=innerWidth;cv.height=innerHeight;
+  const ps=Array.from({length:130},(_,i)=>({x:Math.random()*cv.width,y:-20,w:7+Math.random()*9,h:12+Math.random()*9,c:['#e21b3c','#1368ce','#d89e00','#46D39A','#fff','#a64dff'][i%6],s:2+Math.random()*4,d:(Math.random()-.5)*2,r:Math.random()*360,rs:(Math.random()-.5)*6}));
+  function draw(){ctx.clearRect(0,0,cv.width,cv.height);let al=false;ps.forEach(p=>{if(p.y>cv.height+20)return;al=true;p.y+=p.s;p.x+=p.d;p.r+=p.rs;ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);ctx.rotate(p.r*Math.PI/180);ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();});if(al)requestAnimationFrame(draw);}
+  requestAnimationFrame(draw);
+}
+
+function exportCSV(){if(currentPin)window.open('/api/export/'+currentPin,'_blank');}
+socket.on('game:hostLeft',()=>{ /* players only - host controls own flow */ });
+
+// ── SFX (Web Audio API) ───────────────────────────────────────────────────
+const SFX = (() => {
+  let ctx = null;
+  function ac() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone(freq, dur, type, vol, delay) {
+    if (typeof sfxMuted !== 'undefined' && sfxMuted) return;
+    type = type || 'sine'; vol = vol || 0.22; delay = delay || 0;
+    try {
+      const c = ac();
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.connect(gain); gain.connect(c.destination);
+      osc.type = type; osc.frequency.value = freq;
+      const t = c.currentTime + delay;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.start(t); osc.stop(t + dur + 0.05);
+    } catch(e) {}
+  }
+  return {
+    init() { try { ac(); } catch(e) {} },
+    tick()    { tone(880, 0.09); },
+    go()      { tone(1047,0.08,'sine',.3); tone(1319,0.1,'sine',.35,.09); tone(1568,0.25,'sine',.4,.2); },
+    warn()    { tone(660, 0.07, 'square', 0.12); },
+    reveal()  { [523,659,784,1047].forEach((f,i) => tone(f,0.18,'sine',.22,i*.09)); },
+    join()    { tone(1047, 0.07, 'sine', 0.1); },
+    nextQ()   { tone(440,0.06,'sine',.15); tone(554,0.12,'sine',.2,.07); },
+  };
+})();
+
+// Init audio on first user interaction
+document.addEventListener('click', () => SFX.init(), { once: true });
+document.addEventListener('touchstart', () => SFX.init(), { once: true });
+
+// ── Host countdown overlay ────────────────────────────────────────────────
+function runHostCountdown(cb) {
+  const overlay = document.getElementById('host-countdown');
+  const numEl   = document.getElementById('host-count-num');
+  overlay.style.display = 'flex';
+  let c = 3;
+  numEl.textContent = c;
+  numEl.style.animation = 'none';
+  requestAnimationFrame(() => requestAnimationFrame(() => { numEl.style.animation = 'cPop .4s cubic-bezier(.34,1.56,.64,1)'; }));
+  SFX.tick();
+  const iv = setInterval(() => {
+    c--;
+    if (c <= 0) {
+      clearInterval(iv);
+      numEl.textContent = 'GO!';
+      numEl.style.color = '#46D39A';
+      numEl.style.animation = 'none';
+      requestAnimationFrame(() => requestAnimationFrame(() => { numEl.style.animation = 'cPop .4s cubic-bezier(.34,1.56,.64,1)'; }));
+      SFX.go();
+      setTimeout(() => {
+        overlay.style.display = 'none';
+        numEl.style.color = '';
+        if (cb) cb();
+      }, 900);
+    } else {
+      numEl.textContent = c;
+      numEl.style.animation = 'none';
+      requestAnimationFrame(() => requestAnimationFrame(() => { numEl.style.animation = 'cPop .4s cubic-bezier(.34,1.56,.64,1)'; }));
+      SFX.tick();
+    }
+  }, 1000);
+}
+
+document.addEventListener('click',function(e){if(e.target.id==='_tft')setTF(true);if(e.target.id==='_tff')setTF(false);});
+
+// ── Lobby BGM (8-bit Nintendo style) ─────────────────────────────────────
+var _lobbyBgm = null;
+function startLobbyMusic() {
+  stopLobbyMusic(); if (sfxMuted) return;
+  try {
+    var ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    var Q = 60/168;
+    var mel = [
+      [523,Q],[523,Q],[784,Q],[784,Q],[880,Q],[880,Q],[784,Q*2],
+      [698,Q],[698,Q],[659,Q],[659,Q],[587,Q],[587,Q],[523,Q*2],
+      [784,Q],[784,Q],[698,Q],[698,Q],[659,Q],[659,Q],[587,Q*2],
+      [784,Q],[784,Q],[698,Q],[698,Q],[659,Q],[659,Q],[587,Q*2],
+      [523,Q],[523,Q],[784,Q],[784,Q],[880,Q],[880,Q],[784,Q*2],
+      [698,Q],[698,Q],[659,Q],[659,Q],[587,Q],[587,Q],[523,Q*2]
+    ];
+    var totalDur = mel.reduce(function(s,n){return s+n[1];},0);
+    var stopped=false, loopTimer=null;
+    function playMel(startAt) {
+      if(stopped)return;
+      var t=startAt;
+      mel.forEach(function(n){
+        var osc=ac.createOscillator(),g=ac.createGain();
+        osc.type='square'; osc.frequency.value=n[0];
+        g.gain.setValueAtTime(0.06,t);
+        g.gain.exponentialRampToValueAtTime(0.001,t+n[1]*0.82);
+        osc.connect(g); g.connect(ac.destination);
+        osc.start(t); osc.stop(t+n[1]);
+        t+=n[1];
+      });
+      loopTimer=setTimeout(function(){if(!stopped)playMel(ac.currentTime+0.05);},(totalDur-0.3)*1000);
+    }
+    playMel(ac.currentTime+0.08);
+    _lobbyBgm={stop:function(){stopped=true;if(loopTimer)clearTimeout(loopTimer);try{ac.close();}catch(e){}}};
+  }catch(e){}
+}
+function stopLobbyMusic(){if(_lobbyBgm){_lobbyBgm.stop();_lobbyBgm=null;}}
+
+// ── All players answered — prompt host to reveal ─────────────────────────
+socket.on('host:allAnswered', function() {
+  var btn = document.getElementById('reveal-btn');
+  if (btn) {
+    btn.textContent = '✅ All answered! Reveal →';
+    btn.className = 'btn btn-green btn-sm';
+    btn.style.animation = 'pulse 1s ease infinite';
+  }
+});
+
+
+// ── End game and return to dashboard ──────────────────────────────────────
+async function endGameAndGoBack() {
+  var inLobby = document.getElementById('lobby-screen').classList.contains('active');
+  var msg = inLobby
+    ? 'Opresti jocul si stergi camera?'
+    : 'Opresti jocul acum? Jucatorii vor fi deconectati.';
+  if (!await customConfirm(msg)) return;
+  stopLobbyMusic();
+  socket.emit('host:end');
+  currentPin = null;
+  showScreen('dash-screen');
+  loadDashboard();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+function showToastHost(msg,color){
+  var t=document.createElement('div');
+  t.style.cssText='position:fixed;top:18px;left:50%;transform:translateX(-50%);background:'+(color||'#46D39A')+
+    ';color:'+(color?'#fff':'#0f0f1a')+';padding:10px 22px;border-radius:12px;font-size:14px;font-weight:800;'+
+    'z-index:9998;pointer-events:none;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.4)';
+  t.textContent=msg;document.body.appendChild(t);
+  setTimeout(function(){t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(function(){t.remove();},300);},2500);
+}
+// ── Keyboard shortcuts ────────────────────────────────────────────────────
+
+// ── Auth + user menu init ──────────────────────────────────────────────────
+var _currentUser = null;
+(async()=>{
+  try{
+    var r=await fetch('/api/me').then(x=>x.json());
+    if(!r.loggedIn){ location.href='/?login=required'; return; }
+    _currentUser = r.user;
+    window._userPlan = (r.user && r.user.plan) || 'free'; // store for Q&A gate
+    // Topbar chip
+    var uname=document.getElementById('topbar-uname');
+    var avatar=document.getElementById('topbar-avatar');
+    if(uname) uname.textContent=r.user.name.split(' ')[0];
+    if(avatar&&r.user.avatar){ avatar.src=r.user.avatar; avatar.style.display='block'; }
+    // Profile panel
+    var pn=document.getElementById('prof-name');
+    var pe=document.getElementById('prof-email');
+    var pa=document.getElementById('prof-avatar');
+    var pp=document.getElementById('prof-plan-badge');
+    var pt=document.getElementById('prof-plan-text');
+    var pph=document.getElementById('prof-avatar-placeholder');
+    if(pn) pn.textContent=r.user.name;
+    if(pe) pe.textContent=r.user.email;
+    if(pa&&r.user.avatar){ pa.src=r.user.avatar; pa.style.display='block'; if(pph) pph.style.display='none'; }
+    if(pp) pp.textContent=(r.user.plan||'free').toUpperCase();
+    if(pt) pt.textContent=(r.user.plan==='pro')?'Pro ⭐':'Free';
+    // Menu info + plan badge in topbar
+    var plan = (r.user.plan || 'free');
+    var planLabel = plan === 'pro' ? 'PRO ⭐' : plan === 'team' ? 'TEAM 🚀' : 'FREE';
+    var planColor = plan === 'pro' ? '#46D39A' : plan === 'team' ? '#3EC2FF' : 'rgba(255,255,255,.4)';
+    var tbPlan = document.getElementById('topbar-plan-badge');
+    if(tbPlan){ tbPlan.textContent = planLabel; tbPlan.style.color = planColor; tbPlan.style.display='block'; }
+    var mi=document.getElementById('user-menu-info');
+    if(mi) mi.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div><div style="font-weight:900;font-size:14px">'+r.user.name+'</div><div style="font-size:12px;opacity:.45;margin-top:2px">'+r.user.email+'</div></div><span style="font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;background:rgba(70,211,154,.12);color:#46D39A">'+planLabel+'</span></div>';
+    // Upgrade banners — show only for free plan
+    if(plan === 'free'){
+      var ub = document.getElementById('menu-upgrade-banner');
+      if(ub) ub.style.display='block';
+      var db = document.getElementById('dash-upgrade-bar');
+      if(db) db.style.display='flex';
+    }
+    // Stats tab — quiz count
+    loadStats();
+    // Quiz count
+    fetch('/api/quizzes').then(x=>x.json()).then(qs=>{
+      var el=document.getElementById('stat-quizzes');
+      if(el) el.textContent=qs.length;
+    }).catch(()=>{});
+    showScreen('dash-screen');
+    loadDashboard();
+  }catch(e){
+    showScreen('dash-screen');
+    loadDashboard();
+  }
+})();
+
+function toggleUserMenu(){
+  var m=document.getElementById('user-menu');
+  if(!m) return;
+  var show = m.style.display==='none'||!m.style.display;
+  m.style.display = show ? 'block' : 'none';
+  if(show){
+    setTimeout(()=>{ document.addEventListener('click', closeMenuOutside, {once:true}); }, 50);
+  }
+}
+function closeMenuOutside(e){
+  var wrap=document.getElementById('topbar-user-wrap');
+  if(wrap && !wrap.contains(e.target)){
+    var m=document.getElementById('user-menu');
+    if(m) m.style.display='none';
+  }
+}
+function switchTab(tab){
+  document.getElementById('tab-quizzes').classList.toggle('active-tab', tab==='quizzes');
+  document.getElementById('tab-analytics').classList.toggle('active-tab', tab==='analytics');
+  document.getElementById('tab-qanda').classList.toggle('active-tab', tab==='qanda');
+  document.getElementById('dash-body').style.display = tab==='quizzes' ? '' : 'none';
+  var ap = document.getElementById('analytics-panel');
+  if(ap) ap.style.display = tab==='analytics' ? 'block' : 'none';
+  var qp = document.getElementById('qanda-panel');
+  if(qp) qp.style.display = tab==='qanda' ? 'block' : 'none';
+  if(tab==='analytics') loadStats();
+  if(tab==='qanda') loadQASessions();
+}
+
+function openNewQASession() {
+  var plan = window._userPlan || 'free';
+  if (plan === 'free') {
+    if (confirm('💬 Q&A Sessions este disponibil din planul PRO.\n\nVrei să vezi planurile disponibile?')) {
+      window.location.href = '/pricing';
+    }
+    return;
+  }
+  window.location.href = '/qa-host?new=1';
+}
+
+// Save a Q&A pin to the local list
+function saveQAPin(pin) {
+  var pins = getQAPins();
+  if (!pins.includes(pin)) { pins.push(pin); }
+  localStorage.setItem('qa_pins', JSON.stringify(pins));
+  // Also keep qa_active_pin for rejoin on qa-host
+  localStorage.setItem('qa_active_pin', pin);
+}
+
+// Get all known Q&A pins
+function getQAPins() {
+  try { return JSON.parse(localStorage.getItem('qa_pins') || '[]'); } catch(e) { return []; }
+}
+
+// Rejoin a specific Q&A session
+function goToQASession(pin) {
+  localStorage.setItem('qa_active_pin', pin);
+  window.location.href = '/qa-host';
+}
+
+// Remove pin from local list (archive)
+function removeQAPin(pin) {
+  if (!confirm('Scoți sesiunea ' + pin + ' din lista ta? (Nu se închide sesiunea)')) return;
+  var pins = getQAPins().filter(function(p){ return p !== pin; });
+  localStorage.setItem('qa_pins', JSON.stringify(pins));
+  if (localStorage.getItem('qa_active_pin') === pin) localStorage.removeItem('qa_active_pin');
+  loadQASessions(); // refresh
+}
+
+function loadQASessions() {
+  var plan = window._userPlan || 'free';
+  var upsell = document.getElementById('qa-upsell');
+  var btnNew = document.getElementById('btn-new-qa');
+  if (plan === 'free') {
+    if (upsell) upsell.style.display = 'block';
+    if (btnNew) btnNew.style.display = 'none';
+    // Still show past saved sessions for free users who upgraded
+  } else {
+    if (upsell) upsell.style.display = 'none';
+    if (btnNew) btnNew.style.display = '';
+  }
+
+  // ── Active sessions (in memory) ──────────────────────────────────
+  var activePinFromQAHost = localStorage.getItem('qa_active_pin');
+  if (activePinFromQAHost) saveQAPin(activePinFromQAHost);
+  var knownPins = getQAPins();
+  var grid  = document.getElementById('qa-sessions-grid');
+  var empty = document.getElementById('qa-sessions-empty');
+  if (grid) grid.querySelectorAll('.qa-sess-card').forEach(function(c){ c.remove(); });
+
+  if (knownPins.length > 0) {
+    fetch('/api/qa-sessions?pins=' + knownPins.join(',')).then(function(r){ return r.json(); }).then(function(sessions) {
+      if (!grid) return;
+      if (!sessions || sessions.length === 0) {
+        if (empty) empty.style.display = 'block';
+      } else {
+        if (empty) empty.style.display = 'none';
+        sessions.forEach(function(s) {
+          var card = document.createElement('div');
+          card.className = 'qa-sess-card';
+          card.style.cssText = 'background:rgba(255,255,255,.05);border:1px solid rgba(166,77,255,.25);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px';
+          var statusDot = s.hostOffline
+            ? '<span style="width:8px;height:8px;background:#e21b3c;border-radius:50%;display:inline-block;margin-right:5px"></span>'
+            : '<span style="width:8px;height:8px;background:#46D39A;border-radius:50%;display:inline-block;margin-right:5px;animation:pulse 2s infinite"></span>';
+          var d = new Date(s.createdAt);
+          var timeStr = d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes();
+          card.innerHTML =
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+              statusDot +
+              '<div style="font-size:15px;font-weight:900;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(s.title)+'</div>' +
+              '<div style="font-size:11px;font-weight:800;opacity:.4;flex-shrink:0">'+timeStr+'</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:7px;flex-wrap:wrap;font-size:12px;font-weight:900">' +
+              '<span style="background:rgba(70,211,154,.12);color:#46D39A;border-radius:8px;padding:3px 10px">✅ '+s.approved+' aprobate</span>' +
+              '<span style="background:rgba(255,255,255,.06);border-radius:8px;padding:3px 10px">⏳ '+s.pending+' în așteptare</span>' +
+              '<span style="background:rgba(166,77,255,.12);color:#a64dff;border-radius:8px;padding:3px 10px">👥 '+s.playerCount+' online</span>' +
+            '</div>' +
+            '<div style="display:flex;gap:7px">' +
+              '<button class="btn btn-purple" style="flex:1;font-size:13px;padding:9px;justify-content:center" onclick="goToQASession(&quot;' + s.pin + '&quot;)">🔑 Rejoin</button>' +
+              '<button class="btn btn-ghost" style="font-size:13px;padding:9px" onclick="window.open(\'/screen?pin=' + s.pin + '\',\'_blank\')">🖥️</button>' +
+              '<button class="btn btn-ghost" style="font-size:13px;padding:9px" onclick="window.open(\'/api/qa-summary/' + s.pin + '\',\'_blank\')">📄</button>' +
+              '<button class="btn btn-sm" style="background:rgba(226,27,60,.2);color:#ff6b7a;border:1px solid rgba(226,27,60,.3);font-size:12px;padding:9px 10px" onclick="removeQAPin(&quot;' + s.pin + '&quot;)" title="Scoate din listă">🗑️</button>' +
+            '</div>';
+          grid.appendChild(card);
+        });
+      }
+    }).catch(function(){});
+  } else {
+    if (empty) empty.style.display = 'block';
+  }
+
+  // ── Past saved sessions (from DB) ────────────────────────────────
+  var pastContainer = document.getElementById('qa-past-sessions-list');
+  var pastEmpty     = document.getElementById('qa-past-empty');
+  if (!pastContainer) return;
+  pastContainer.querySelectorAll('.qa-past-card').forEach(function(c){c.remove();});
+
+  fetch('/api/qa-sessions-history').then(function(r){return r.json();}).then(function(rows){
+    if(!rows||!rows.length){
+      if(pastEmpty) pastEmpty.style.display='block';
+      return;
+    }
+    if(pastEmpty) pastEmpty.style.display='none';
+    rows.forEach(function(s){
+      var qs=[];
+      try{qs=typeof s.questions==='string'?JSON.parse(s.questions):(s.questions||[]);}catch(e){}
+      var approved=qs.filter(function(q){return q.status==='approved';}).length;
+      var rejected=qs.filter(function(q){return q.status==='rejected';}).length;
+      var pending =qs.filter(function(q){return q.status==='pending'; }).length;
+      var d=s.closed_at?new Date(s.closed_at).toLocaleString('ro-RO',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+      var card=document.createElement('div');
+      card.className='qa-past-card';
+      card.style.cssText='background:#1a1a2e;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;flex-wrap:wrap;gap:10px';
+      card.innerHTML=
+        '<div style="flex:1;min-width:120px">'+
+          '<div style="font-size:14px;font-weight:900;margin-bottom:2px">'+escHtml(s.title||'Q&A Session')+'</div>'+
+          '<div style="font-size:11px;opacity:.4;font-weight:700">PIN: '+escHtml(s.pin||'—')+' · '+d+' · '+(s.player_count||0)+' participanți</div>'+
+        '</div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+          '<span style="background:rgba(70,211,154,.12);color:#46D39A;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:900">✅ '+approved+' aprobate</span>'+
+          (pending?'<span style="background:rgba(255,165,0,.1);color:orange;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:900">⏳ '+pending+'</span>':'')+
+          '<span style="background:rgba(226,27,60,.1);color:#e21b3c;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:900">✕ '+rejected+' respinse</span>'+
+        '</div>'+
+        '<div style="display:flex;gap:6px">'+
+          '<button class="btn btn-ghost btn-sm" onclick="window.open(\'/api/qa-summary/'+escHtml(s.pin||'')+'\',\'_blank\')" style="font-size:12px;padding:6px 12px">📄 Raport</button>'+
+          '<button class="btn btn-ghost btn-sm" onclick="window.open(\'/api/qa-summary/'+escHtml(s.pin||'')+'?export=csv\',\'_blank\')" style="font-size:12px;padding:6px 12px">⬇️ CSV</button>'+
+        '</div>';
+      pastContainer.appendChild(card);
+    });
+  }).catch(function(){});
+}
+function loadStats(){
+  // Load aggregate numbers
+  fetch('/api/stats').then(function(r){return r.json();}).then(function(d){
+    var set=function(id,v){var el=document.getElementById(id);if(el)el.textContent=v;};
+    set('stat-quizzes',   d.quizzes   || 0);
+    set('stat-sessions',  d.sessions  || 0);
+    set('stat-players',   d.players   || 0);
+    set('stat-questions', d.questions || 0);
+    set('stat-qa-sessions', d.qa_sessions || 0);
+  }).catch(function(){});
+
+  // Load Q&A sessions history
+  fetch('/api/qa-sessions-history').then(function(r){return r.json();}).then(function(rows){
+    var container = document.getElementById('qa-history-list');
+    var empty     = document.getElementById('qa-history-empty');
+    if(!container) return;
+    container.querySelectorAll('.qa-hist-card').forEach(function(c){c.remove();});
+    if(!rows || !rows.length){
+      if(empty) empty.style.display='block';
+      return;
+    }
+    if(empty) empty.style.display='none';
+    rows.forEach(function(s){
+      var qs = [];
+      try{ qs = typeof s.questions==='string' ? JSON.parse(s.questions) : (s.questions||[]); }catch(e){}
+      var approved = qs.filter(function(q){return q.status==='approved';}).length;
+      var rejected = qs.filter(function(q){return q.status==='rejected';}).length;
+      var pending  = qs.filter(function(q){return q.status==='pending'; }).length;
+      var d = s.closed_at ? new Date(s.closed_at).toLocaleString('ro-RO',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
+      var card = document.createElement('div');
+      card.className = 'qa-hist-card';
+      card.style.cssText = 'background:#1a1a2e;border:1px solid rgba(166,77,255,.2);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;flex-wrap:wrap;gap:10px';
+      card.innerHTML =
+        '<div style="flex:1;min-width:120px">' +
+          '<div style="font-size:14px;font-weight:900;margin-bottom:3px">' + escHtml(s.title||'Q&A Session') + '</div>' +
+          '<div style="font-size:11px;opacity:.4;font-weight:700">PIN: ' + escHtml(s.pin||'—') + ' · ' + d + ' · ' + (s.player_count||0) + ' participanți</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<span style="background:rgba(70,211,154,.12);color:#46D39A;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:900">✅ ' + approved + ' aprobate</span>' +
+          (pending ? '<span style="background:rgba(255,165,0,.12);color:orange;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:900">⏳ ' + pending + ' pending</span>' : '') +
+          '<span style="background:rgba(226,27,60,.1);color:#e21b3c;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:900">✕ ' + rejected + ' respinse</span>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px">' +
+          '<button class="btn btn-ghost btn-sm" onclick="window.open(\'/api/qa-summary/' + escHtml(s.pin||'') + '\',\'_blank\')" style="font-size:12px;padding:6px 12px">📄 Raport</button>' +
+          '<button class="btn btn-ghost btn-sm" onclick="window.open(\'/api/qa-summary/' + escHtml(s.pin||'') + '?export=csv\',\'_blank\')" style="font-size:12px;padding:6px 12px">⬇️ CSV</button>' +
+        '</div>';
+      container.appendChild(card);
+    });
+  }).catch(function(){});
+
+  // Load quiz list for quick stats access
+  fetch('/api/quizzes').then(function(r){return r.json();}).then(function(qs){
+    var el = document.getElementById('stats-quiz-list');
+    if(!el) return;
+    if(!qs || !qs.length){
+      el.innerHTML='<div style="opacity:.35;font-size:13px;text-align:center;padding:24px 0">Niciun quiz creat încă.</div>';
+      return;
+    }
+    el.innerHTML = qs.map(function(q){
+      var qcount = (q.questions||[]).length;
+      var date = q.created_at ? new Date(q.created_at).toLocaleDateString('ro-RO',{day:'numeric',month:'short',year:'numeric'}) : '';
+      return '<div style="display:flex;align-items:center;gap:10px;background:#1a1a2e;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 16px;margin-bottom:8px;flex-wrap:wrap">' +
+        '<div style="flex:1;min-width:120px">' +
+          '<div style="font-size:14px;font-weight:900">' + escHtml(q.name) + '</div>' +
+          '<div style="font-size:11px;opacity:.4;font-weight:700;margin-top:2px">' + qcount + ' întrebări · ' + date + '</div>' +
+        '</div>' +
+        '<button class="btn btn-ghost btn-sm" onclick="showQuizStats(\''+q.id+'\',\''+escHtml(q.name).replace(/'/g,"\\'") +'\',\''+(q.gradingScale||'0-10')+'\')" style="font-size:12px;padding:7px 14px;white-space:nowrap">📊 Vezi statistici</button>' +
+      '</div>';
+    }).join('');
+  }).catch(function(){});
+}
+function showChangePasswordPanel(){
+  var m=document.getElementById('user-menu'); if(m) m.style.display='none';
+  var panel=document.getElementById('change-pw-panel');
+  if(panel){ panel.classList.add('open'); }
+}
+function closeChangePw(){
+  var panel=document.getElementById('change-pw-panel');
+  if(panel) panel.classList.remove('open');
+}
+async function submitChangePw(){
+  var cur=document.getElementById('cpw-current').value;
+  var nw=document.getElementById('cpw-new').value;
+  var nw2=document.getElementById('cpw-confirm').value;
+  if(!cur||!nw||!nw2){ showToast('Completează toate câmpurile','error'); return; }
+  if(nw!==nw2){ showToast('Parolele noi nu coincid','error'); return; }
+  if(nw.length<6){ showToast('Parola nouă trebuie să aibă cel puțin 6 caractere','error'); return; }
+  var btn=document.getElementById('cpw-btn'); if(btn){btn.textContent='Se salvează...';btn.disabled=true;}
+  try{
+    var r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({currentPassword:cur,newPassword:nw})});
+    var data=await r.json();
+    if(data.ok){ showToast('Parolă schimbată cu succes! ✅'); closeChangePw(); }
+    else{ showToast(data.error||'Eroare la schimbarea parolei','error'); }
+  }catch(e){ showToast('Eroare la server','error'); }
+  finally{ if(btn){btn.textContent='Salvează parola';btn.disabled=false;} }
+}
+
+document.addEventListener('click',function(e){
+  var wrap=document.getElementById('topbar-user-wrap');
+  var m=document.getElementById('user-menu');
+  if(m&&wrap&&!wrap.contains(e.target)) m.style.display='none';
+});
+function showProfilePanel(){
+  document.getElementById('user-menu').style.display='none';
+  document.getElementById('profile-panel').style.display='block';
+}
+function hideProfilePanel(){
+  document.getElementById('profile-panel').style.display='none';
+}
+
+document.addEventListener('keydown',function(e){
+  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
+  var id=(document.querySelector('.screen.active')||{}).id;
+  if(e.key===' '||e.key==='ArrowRight'){
+    if(id==='game-screen'){
+      var ro=document.getElementById('reveal-overlay');
+      if(ro&&ro.classList.contains('open')){e.preventDefault();skipToLeaderboard();}
+      else{e.preventDefault();socket.emit('host:reveal');}
+    }
+    if(id==='lb-screen'){e.preventDefault();nextQuestion();}
+  }
+});
+function showQuizStats(quizId, quizName, quizGradingScale) {
+  quizGradingScale = quizGradingScale || '0-10';
+  var body = document.getElementById('dash-body');
+  body.innerHTML = '<div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">'
+    + '<button class="btn btn-ghost btn-sm" onclick="loadDashboard()">← Înapoi</button>'
+    + '<div style="font-size:18px;font-weight:900">📊 ' + escHtml(quizName) + '</div></div>'
+    + '<div id="stats-content" style="opacity:.4;text-align:center;padding:40px">Se încarcă...</div>';
+  switchTab('quizzes');
+
+  fetch('/api/quiz-history/' + quizId)
+    .then(function(r){ return r.json(); })
+    .then(function(sessions) {
+      var el = document.getElementById('stats-content');
+      if (!sessions.length) {
+        el.innerHTML = '<div style="opacity:.4;text-align:center;padding:60px">Nicio sesiune înregistrată încă.<br><span style="font-size:13px">Hostează quizul cel puțin o dată pentru a vedea statistici.</span></div>';
+        return;
+      }
+      el.style.opacity = '1';
+      el.innerHTML = sessions.map(function(s, idx) {
+        var d = s.played_at ? new Date(s.played_at).toLocaleString('ro-RO') : 'Dată necunoscută';
+        var playerList = s.players || [];
+        var avgScore = playerList.length
+          ? Math.round(playerList.reduce(function(a,p){ return a+p.score; }, 0) / playerList.length)
+          : 0;
+        var qRows = (s.questions || []).map(function(q, qi) {
+          var total = q.playerAnswers ? q.playerAnswers.length : 0;
+          var correct = q.playerAnswers ? q.playerAnswers.filter(function(a){ return a.correct; }).length : 0;
+          var pct = total ? Math.round(correct/total*100) : 0;
+          var correctLabel = Array.isArray(q.correct) ? q.correct.join(', ') : (q.correct!==undefined ? String(q.correct) : '—');
+          var detailId = 'qd-'+qi+'-'+(s.id||'x').slice(-4);
+          var playerRows2 = (q.playerAnswers||[]).map(function(pa){
+            var al = Array.isArray(pa.answer)?pa.answer.join(', '):(pa.answer!=null?String(pa.answer):'—');
+            return '<div style="display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;margin-bottom:2px;background:rgba(255,255,255,.03)">'
+              +'<span style="font-size:12px">'+(pa.correct?'✅':'❌')+'</span>'
+              +'<span style="font-size:12px;font-weight:700;flex:0 0 80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml((pa.name||'?').slice(0,14))+'</span>'
+              +'<span style="font-size:12px;opacity:.6;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:italic">'+escHtml(al.slice(0,45))+'</span>'
+              +(pa.pts?'<span style="font-size:11px;font-weight:800;color:#FFD700;white-space:nowrap">'+pa.pts+' pts</span>':'')
+              +'</div>';
+          }).join('');
+          return '<div style="border-bottom:1px solid rgba(255,255,255,.05)">'
+            +'<div style="display:flex;align-items:center;gap:8px;padding:7px 2px;cursor:pointer;user-select:none" onclick="var el=document.getElementById(\'' +detailId+ '\');el.style.display=el.style.display===\'none\'?\'block\':\'none\'">'
+            +'<span style="opacity:.35;font-size:12px;min-width:18px">'+(qi+1)+'</span>'
+            +'<span style="flex:1;font-size:13px;font-weight:700">'+escHtml(q.question||'Întrebare')+'</span>'
+            +'<span style="font-size:12px;color:'+(pct>=60?'#46D39A':pct>=30?'#FFD700':'#e21b3c')+';font-weight:800;white-space:nowrap">'+pct+'% ✓</span>'
+            +'<span style="font-size:10px;opacity:.3;margin-left:4px">▾</span>'
+            +'</div>'
+            +'<div id="'+detailId+'" style="display:none;margin:0 0 8px;padding:8px;background:rgba(0,0,0,.25);border-radius:8px">'
+            +'<div style="font-size:11px;color:#46D39A;font-weight:900;margin-bottom:6px;padding:0 4px">✓ Răspuns corect: '+escHtml(correctLabel.slice(0,80))+'</div>'
+            +playerRows2
+            +'</div>'
+            +'</div>';
+        }).join('');
+        var playerRows = playerList.map(function(p, pi) {
+          return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0">'
+            + '<span style="opacity:.4;font-size:12px;min-width:20px">' + (pi+1) + '</span>'
+            + '<span style="font-size:20px">' + (p.avatar||'👤') + '</span>'
+            + '<span style="flex:1;font-size:13px;font-weight:800">' + escHtml(p.name) + '</span>'
+            + (p.grade!=null?'<span style="font-size:13px;font-weight:900;color:#46D39A;margin-right:6px">'+p.grade+'<span style="font-size:10px;opacity:.5">/'+((s.gradingScale||'0-10').split('-')[1])+'</span></span>':'')
+            + (p.grade!=null?'<span style="font-size:13px;font-weight:900;color:#46D39A;margin-right:6px">'+p.grade+'<span style="font-size:10px;opacity:.5">/'+((s.gradingScale||'0-10').split('-')[1])+'</span></span>':'')
+            + '<span style="font-size:14px;font-weight:900;color:#FFD700">' + (p.score||0).toLocaleString() + ' pts</span>'
+            + '</div>';
+        }).join('');
+        return '<div style="background:#1c1c35;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:20px;margin-bottom:16px">'
+          + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">'
+          + '<div><div style="font-size:15px;font-weight:900">' + d + (s.isTestMode?' <span style="font-size:10px;background:rgba(70,211,154,.2);color:#46D39A;border-radius:4px;padding:1px 5px;font-weight:900">📝 TEST</span>':'') + '</div>'
+          + '<div style="font-size:12px;opacity:.45;margin-top:2px">PIN: ' + s.pin + ' · ' + (s.player_count||playerList.length) + ' jucători · Medie: ' + avgScore.toLocaleString() + ' pts</div></div></div>'
+          + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">'
+          + '<div><div style="font-size:11px;font-weight:900;opacity:.4;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Clasament</div>' + playerRows + '</div>'
+          + '<div><div style="font-size:11px;font-weight:900;opacity:.4;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Întrebări</div>' + qRows + '</div>'
+          + '</div></div>';
+      }).join('');
+    })
+    .catch(function() {
+      document.getElementById('stats-content').innerHTML = '<div style="opacity:.4;text-align:center;padding:40px">Eroare la încărcarea statisticilor.</div>';
+    });
+}
+// ── Mobile editor tabs ─────────────────────────────────────────────────────
+function setEditorTab(tab){
+  var sidebar=document.getElementById('eq-sidebar');
+  var main=document.getElementById('eq-main');
+  var settings=document.getElementById('ed-settings');
+  var tq=document.getElementById('tab-questions');
+  var te=document.getElementById('tab-edit');
+  var ts=document.getElementById('tab-settings');
+  var fab=document.getElementById('fab-add');
+  if(window.innerWidth>768){
+    // Desktop: show all panels
+    if(sidebar)sidebar.style.display='';
+    if(main)main.style.display='';
+    if(settings)settings.style.display='';
+    return;
+  }
+  // Mobile: show only selected tab
+  if(tab==='questions'){
+    if(sidebar)sidebar.style.display='flex';
+    if(main)main.style.display='none';
+    if(settings)settings.style.display='none';
+    if(tq)tq.classList.add('active');if(te)te.classList.remove('active');if(ts)ts.classList.remove('active');
+    if(fab)fab.style.display='flex';
+  } else if(tab==='settings'){
+    if(settings)settings.style.display='flex';
+    if(main)main.style.display='none';
+    if(sidebar)sidebar.style.display='none';
+    if(ts)ts.classList.add('active');if(tq)tq.classList.remove('active');if(te)te.classList.remove('active');
+    if(fab)fab.style.display='none';
+  } else {
+    if(main)main.style.display='flex';
+    if(sidebar)sidebar.style.display='none';
+    if(settings)settings.style.display='none';
+    if(te)te.classList.add('active');if(tq)tq.classList.remove('active');if(ts)ts.classList.remove('active');
+    if(fab)fab.style.display='none';
+  }
+}
+window.addEventListener('resize', function(){ setEditorTab('questions'); });
+
+</script>
+
+
+
+
+<!-- Host countdown overlay -->
+<div id="host-countdown" style="display:none;position:fixed;inset:0;background:linear-gradient(135deg,#46178f,#0d0d1f);z-index:200;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+  <div id="host-count-num" style="font-size:160px;font-weight:1000;line-height:1;animation:cPop .4s cubic-bezier(.34,1.56,.64,1)">3</div>
+  <div style="font-size:22px;font-weight:800;opacity:.6;letter-spacing:2px;text-transform:uppercase">Get ready!</div>
+</div>
+
+
+
+<!-- ── Custom Confirm Modal ── -->
+<div id="confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:10000;align-items:center;justify-content:center">
+  <div style="background:#1e1e33;border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:30px 26px;max-width:340px;width:90%;display:flex;flex-direction:column;gap:18px">
+    <div id="confirm-msg" style="font-size:16px;font-weight:700;text-align:center;line-height:1.5;color:#fff"></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="_confirmResolve(false)" style="flex:1;padding:12px;border:none;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-size:15px;font-weight:800;cursor:pointer">Anulare</button>
+      <button onclick="_confirmResolve(true)"  style="flex:1;padding:12px;border:none;border-radius:10px;background:#e21b3c;color:#fff;font-size:15px;font-weight:800;cursor:pointer">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── PROFILE PANEL ── -->
+<div id="profile-panel" style="display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.6);backdrop-filter:blur(6px)" onclick="if(event.target===this)hideProfilePanel()">
+  <div style="position:absolute;right:0;top:0;bottom:0;width:min(380px,100vw);background:#1e1e33;border-left:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;animation:slideInRight .25s ease">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid rgba(255,255,255,.08)">
+      <div style="font-size:1.1rem;font-weight:900">👤 Profilul Meu</div>
+      <button onclick="hideProfilePanel()" style="background:rgba(255,255,255,.08);border:none;color:#fff;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:18px">✕</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:24px">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 0 24px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:24px">
+        <img id="prof-avatar" src="" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.15);display:none">
+        <div id="prof-avatar-placeholder" style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#46178f,#46D39A);display:flex;align-items:center;justify-content:center;font-size:36px">👤</div>
+        <div style="text-align:center">
+          <div id="prof-name" style="font-size:1.3rem;font-weight:900"></div>
+          <div id="prof-email" style="font-size:13px;opacity:.5;margin-top:4px"></div>
+        </div>
+        <div id="prof-plan-badge" style="background:rgba(70,211,154,.15);border:1px solid rgba(70,211,154,.3);border-radius:20px;padding:5px 16px;font-size:12px;font-weight:800;color:#46D39A"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div style="background:rgba(255,255,255,.04);border-radius:12px;padding:16px">
+          <div style="font-size:11px;font-weight:800;opacity:.5;text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px">Statistici</div>
+          <div style="display:flex;gap:12px">
+            <div style="flex:1;text-align:center;background:rgba(255,255,255,.04);border-radius:10px;padding:12px">
+              <div id="stat-quizzes" style="font-size:1.8rem;font-weight:900;color:#46D39A">—</div>
+              <div style="font-size:11px;opacity:.5;font-weight:700">Quiz-uri</div>
+            </div>
+          </div>
+        </div>
+        <div style="background:rgba(255,255,255,.04);border-radius:12px;padding:16px">
+          <div style="font-size:11px;font-weight:800;opacity:.5;text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px">Cont</div>
+          <div style="font-size:13px;font-weight:700;opacity:.6;line-height:2">
+            Login cu: <span style="color:#46D39A">Google</span><br>
+            Plan: <span id="prof-plan-text" style="color:#FFD700">Free</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="padding:16px 24px;border-top:1px solid rgba(255,255,255,.08)">
+      <a href="/auth/logout" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;background:rgba(226,27,60,.15);border:1px solid rgba(226,27,60,.3);border-radius:12px;color:#e21b3c;text-decoration:none;font-weight:800;font-size:15px;transition:all .2s" onmouseover="this.style.background='rgba(226,27,60,.25)'" onmouseout="this.style.background='rgba(226,27,60,.15)'">⏻ Logout</a>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── CHANGE PASSWORD PANEL ── -->
+<div id="change-pw-panel">
+  <div id="change-pw-box">
+    <div style="font-size:1.1rem;font-weight:900;margin-bottom:4px">🔑 Schimbă parola</div>
+    <div style="font-size:13px;opacity:.5;margin-bottom:20px">Alege o parolă nouă sigură.</div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <input id="cpw-current" type="password" placeholder="Parola actuală" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:11px 14px;color:#fff;font-family:'Nunito',sans-serif;font-size:14px;outline:none;width:100%">
+      <input id="cpw-new" type="password" placeholder="Parola nouă" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:11px 14px;color:#fff;font-family:'Nunito',sans-serif;font-size:14px;outline:none;width:100%">
+      <input id="cpw-confirm" type="password" placeholder="Confirmă parola nouă" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:11px 14px;color:#fff;font-family:'Nunito',sans-serif;font-size:14px;outline:none;width:100%">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button id="cpw-btn" onclick="submitChangePw()" style="flex:1;background:#46D39A;color:#000;border:none;border-radius:10px;padding:11px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:900;cursor:pointer">Salvează parola</button>
+      <button onclick="closeChangePw()" style="padding:11px 16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:10px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:800;cursor:pointer">Anulează</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
